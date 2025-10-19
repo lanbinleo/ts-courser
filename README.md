@@ -178,7 +178,7 @@ The platform supports two types of learning episodes:
 ```bash
 # if using https mode
 git clone https://github.com/Tsinglan-Coding-Club/ts-courser.git
-cd TS-Courser
+cd ts-courser
 ```
 
 2. Install dependencies with uv:
