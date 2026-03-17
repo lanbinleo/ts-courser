@@ -4,18 +4,27 @@
 
 {% block extra_css %}
 <style>
-.table thead {
-    background-color: var(--bg-tertiary);
-    border-color: var(--border-color);
+.creator-table-card {
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+    border-radius: 0.5rem;
+    overflow: hidden;
 }
 
-.table tbody tr {
+.creator-table thead th {
+    background-color: var(--primary-pale);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.creator-table tbody tr {
     background-color: var(--bg-secondary);
     border-color: var(--border-color);
 }
 
-.table tbody tr:hover {
-    background-color: var(--bg-tertiary);
+.creator-table tbody tr:hover {
+    background-color: rgba(168, 85, 184, 0.08);
 }
 
 .badge.bg-success {
@@ -25,6 +34,10 @@
 .badge.bg-warning {
     background-color: var(--warning-color) !important;
     color: #212529 !important;
+}
+
+.creator-action {
+    min-width: 88px;
 }
 </style>
 {% endblock %}
@@ -61,15 +74,16 @@
         </div>
     </div>
 
+    <div class="creator-table-card">
     <div class="table-responsive">
-        <table class="table table-hover">
-            <thead class="table">
+        <table class="table table-hover creator-table mb-0">
+            <thead>
                 <tr>
                     <th>{{ UI_TEXT.notebook }}</th>
                     <th>{{ UI_TEXT.owner }}</th>
                     <th>{{ UI_TEXT.status }}</th>
                     <th>{{ UI_TEXT.updated }}</th>
-                    <th>Actions</th>
+                    <th>{{ UI_TEXT.actions }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -86,10 +100,10 @@
                         </td>
                         <td>{{ course.updated_at|date:"Y-m-d H:i" }}</td>
                         <td>
-                            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-primary">
+                            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-primary creator-action">
                                 <i class="bi bi-pencil"></i> {{ UI_TEXT.edit }}
                             </a>
-                            <a href="{% url 'courses:course_overview' course.id %}" class="btn btn-sm btn-outline-primary">
+                            <a href="{% url 'courses:course_overview' course.id %}" class="btn btn-sm btn-outline-primary creator-action">
                                 <i class="bi bi-eye"></i> {{ UI_TEXT.view }}
                             </a>
                         </td>
@@ -101,6 +115,7 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
     </div>
 </div>
 {% endblock %}

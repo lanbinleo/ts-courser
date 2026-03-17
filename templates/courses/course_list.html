@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ UI_TEXT.library_title }} - {{ UI_TEXT.brand_name }}{% endblock %}
 
@@ -24,7 +25,7 @@
             {% for announcement in announcements %}
                 <article class="{% if not forloop.last %}mb-3 pb-3 border-bottom{% endif %}">
                     <h6 class="mb-1">{{ announcement.title }}</h6>
-                    <p class="mb-1">{{ announcement.body|linebreaksbr }}</p>
+                    <div class="mb-1 announcement-body" data-announcement-id="{{ announcement.id }}"></div>
                     <small class="text-muted">{{ announcement.updated_at|date:"Y-m-d H:i" }}</small>
                 </article>
             {% empty %}
@@ -37,9 +38,9 @@
         <div class="card-body">
             <form method="get" class="row g-3">
                 <div class="col-md-4">
-                    <label for="track" class="form-label">{{ UI_TEXT.program }}</label>
+                    <label for="track" class="form-label">{{ UI_TEXT.track }}</label>
                     <select class="form-select" id="track" name="track" onchange="this.form.submit()">
-                        <option value="">{{ UI_TEXT.all_programs }}</option>
+                        <option value="">{{ UI_TEXT.all_tracks }}</option>
                         {% for tag in track_tags %}
                             <option value="{{ tag.name }}" {% if tag.name == selected_track %}selected{% endif %}>
                                 {{ tag.name }}
@@ -48,9 +49,9 @@
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label for="subject" class="form-label">{{ UI_TEXT.course_tag }}</label>
+                    <label for="subject" class="form-label">{{ UI_TEXT.subject }}</label>
                     <select class="form-select" id="subject" name="subject" onchange="this.form.submit()">
-                        <option value="">{{ UI_TEXT.all_course_tags }}</option>
+                        <option value="">{{ UI_TEXT.all_subjects }}</option>
                         {% for tag in subject_tags %}
                             <option value="{{ tag.name }}" {% if tag.name == selected_subject %}selected{% endif %}>
                                 {{ tag.name }}
@@ -118,4 +119,23 @@
     background-color: var(--primary-light) !important;
 }
 </style>
+{% endblock %}
+
+{% block extra_js %}
+{{ announcement_payload|json_script:"announcementPayload" }}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+marked.setOptions({
+    breaks: true,
+    gfm: true,
+});
+
+const announcementPayload = JSON.parse(document.getElementById('announcementPayload').textContent);
+announcementPayload.forEach((announcement) => {
+    const target = document.querySelector(`.announcement-body[data-announcement-id="${announcement.id}"]`);
+    if (target) {
+        target.innerHTML = marked.parse(announcement.body);
+    }
+});
+</script>
 {% endblock %}

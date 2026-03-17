@@ -1,109 +1,97 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Edit {{ episode.title }} - Creator Center{% endblock %}
+{% block title %}{{ UI_TEXT.edit_note_page }} - {{ episode.title }}{% endblock %}
 
 {% block extra_css %}
 <style>
-.md-editor-container {
+.editor-shell {
     border: 1px solid var(--border-color);
-    border-radius: 0.75rem;
+    border-radius: 0.35rem;
     overflow: hidden;
-    background: var(--bg-secondary);
+    background-color: var(--bg-secondary);
 }
 
-.md-toolbar {
-    background: linear-gradient(180deg, var(--primary-pale), var(--bg-tertiary));
+.editor-toolbar {
+    background-color: var(--bg-tertiary);
     border-bottom: 1px solid var(--border-color);
-    padding: 0.75rem;
+    padding: 0.5rem;
     display: flex;
-    gap: 0.35rem;
     flex-wrap: wrap;
+    gap: 0.25rem;
 }
 
-.md-toolbar-btn {
+.editor-toolbar-btn {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    padding: 0.35rem 0.65rem;
-    border-radius: 999px;
-    cursor: pointer;
+    border-radius: 0.25rem;
+    padding: 0.3rem 0.55rem;
     font-size: 0.9rem;
-    transition: background-color 0.2s, border-color 0.2s;
+    line-height: 1;
 }
 
-.md-toolbar-btn:hover {
+.editor-toolbar-btn:hover,
+.editor-toolbar-btn:focus {
     background-color: var(--bg-primary);
-    border-color: var(--primary-light);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
 }
 
-.md-toolbar-separator {
+.editor-toolbar-separator {
     width: 1px;
     background-color: var(--border-color);
-    margin: 0 0.25rem;
+    margin: 0 0.2rem;
 }
 
-.md-editor-panels {
+.editor-panels {
     display: flex;
-    min-height: 600px;
+    min-height: 620px;
 }
 
-.md-editor-panel {
+.editor-panel {
     flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    min-width: 0;
 }
 
-.md-editor-panel + .md-editor-panel {
+.editor-panel + .editor-panel {
     border-left: 1px solid var(--border-color);
 }
 
-.md-panel-header {
+.editor-panel-title {
     background-color: var(--bg-tertiary);
-    padding: 0.75rem 1rem;
     border-bottom: 1px solid var(--border-color);
+    padding: 0.55rem 0.8rem;
+    font-size: 0.9rem;
     font-weight: 600;
-    font-size: 0.95rem;
 }
 
-.md-textarea {
+.editor-textarea {
     flex: 1;
-    padding: 1rem;
-    border: none;
+    border: 0;
+    resize: none;
+    outline: 0;
     background-color: var(--bg-secondary);
     color: var(--text-primary);
+    padding: 1rem;
     font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
     font-size: 0.95rem;
-    line-height: 1.6;
-    resize: none;
-    outline: none;
+    line-height: 1.65;
 }
 
-.md-preview {
+.editor-preview {
     flex: 1;
-    padding: 1.25rem;
     overflow-y: auto;
-    background: linear-gradient(180deg, rgba(168, 85, 184, 0.06), transparent 160px), var(--bg-secondary);
-    color: var(--text-primary);
-}
-
-.editor-sidebar-card {
-    border: 1px solid var(--border-color);
-    border-radius: 0.75rem;
     padding: 1rem;
     background-color: var(--bg-secondary);
 }
 
-.syntax-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.35rem 0.65rem;
-    border-radius: 999px;
-    background-color: var(--primary-pale);
-    color: var(--text-primary);
-    font-size: 0.85rem;
-    margin: 0 0.35rem 0.35rem 0;
+.editor-preview img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.35rem;
 }
 
 .mention-menu {
@@ -112,24 +100,24 @@
     border-top: 1px solid var(--border-color);
 }
 
-.ts-answer-block,
-.ts-inline-reveal {
-    margin-top: 0.5rem;
+.ts-answer-block .card-body {
+    background-color: var(--bg-tertiary);
+    border-radius: 0.35rem;
 }
 
-.ts-inline-reveal .btn {
-    padding: 0.15rem 0.45rem;
-    font-size: 0.8rem;
-    border-radius: 999px;
+.ts-inline-reveal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
 }
 
 @media (max-width: 991px) {
-    .md-editor-panels {
+    .editor-panels {
         flex-direction: column;
     }
 
-    .md-editor-panel + .md-editor-panel {
-        border-left: none;
+    .editor-panel + .editor-panel {
+        border-left: 0;
         border-top: 1px solid var(--border-color);
     }
 }
@@ -140,164 +128,91 @@
 <div class="container-fluid my-4">
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'creator:dashboard' %}">Creator Center</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'creator:dashboard' %}">{{ UI_TEXT.nav_creator_center }}</a></li>
             <li class="breadcrumb-item"><a href="{% url 'creator:notebook_edit' course.id %}">{{ course.title }}</a></li>
             <li class="breadcrumb-item active">{{ episode.title }}</li>
         </ol>
     </nav>
 
-    <div class="row g-4">
-        <div class="col-xl-9">
-            <form method="post" enctype="multipart/form-data" id="episodeForm">
-                {% csrf_token %}
+    <form method="post" enctype="multipart/form-data" id="episodeForm">
+        {% csrf_token %}
 
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">Note Information</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-lg-6 mb-3">
-                                <label for="title" class="form-label">Title *</label>
-                                <input type="text" class="form-control" id="title" name="title" value="{{ episode.title }}" required>
-                            </div>
-                            <div class="col-lg-3 mb-3">
-                                <label for="type" class="form-label">Type *</label>
-                                <select class="form-select" id="type" name="type">
-                                    <option value="material" {% if episode.type == 'material' %}selected{% endif %}>Standard Note</option>
-                                    <option value="quiz" {% if episode.type == 'quiz' %}selected{% endif %}>Quiz</option>
-                                </select>
-                            </div>
-                            <div class="col-lg-3 mb-3">
-                                <label for="order" class="form-label">Order</label>
-                                <input type="number" class="form-control" id="order" name="order" value="{{ episode.order }}">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card mb-4">
-                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h5 class="mb-0"><i class="bi bi-file-text"></i> Markdown Editor</h5>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge {% if episode.type == 'quiz' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
-                                {% if episode.type == 'quiz' %}Quiz{% else %}Note{% endif %}
-                            </span>
-                            <span class="text-muted small">Supports answer blocks, @ note links, and pasted images.</span>
-                        </div>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="md-editor-container">
-                            <div class="md-toolbar">
-                                <button type="button" class="md-toolbar-btn" data-action="bold"><i class="bi bi-type-bold"></i></button>
-                                <button type="button" class="md-toolbar-btn" data-action="italic"><i class="bi bi-type-italic"></i></button>
-                                <button type="button" class="md-toolbar-btn" data-action="h2">H2</button>
-                                <button type="button" class="md-toolbar-btn" data-action="ul"><i class="bi bi-list-ul"></i></button>
-                                <button type="button" class="md-toolbar-btn" data-action="link"><i class="bi bi-link-45deg"></i></button>
-                                <button type="button" class="md-toolbar-btn" data-action="image"><i class="bi bi-image"></i></button>
-                                <button type="button" class="md-toolbar-btn" data-action="code"><i class="bi bi-code-square"></i></button>
-                                <div class="md-toolbar-separator"></div>
-                                <button type="button" class="md-toolbar-btn" data-action="answerblock">Answer Block</button>
-                                <button type="button" class="md-toolbar-btn" data-action="inlineanswer">Inline Answer</button>
-                                <button type="button" class="md-toolbar-btn" data-action="cloze">Cloze</button>
-                            </div>
-
-                            <div class="md-editor-panels">
-                                <div class="md-editor-panel">
-                                    <div class="md-panel-header d-flex justify-content-between align-items-center">
-                                        <span>Markdown</span>
-                                        <span class="text-muted small">Type `@` to link another note in this notebook.</span>
-                                    </div>
-                                    <textarea class="md-textarea" id="mdEditor" name="info_page_content" spellcheck="false">{{ episode.info_page_content }}</textarea>
-                                    <div class="mention-menu list-group d-none" id="mentionMenu"></div>
-                                </div>
-                                <div class="md-editor-panel">
-                                    <div class="md-panel-header">Preview</div>
-                                    <div class="md-preview" id="mdPreview"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <input type="file" id="imageUploadInput" accept="image/*" style="display: none;">
-                    </div>
-                </div>
-
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-file-pdf"></i> PDFs</h5>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-lg-6 mb-3">
-                                <label for="content_pdf" class="form-label">Question / Attachment PDF</label>
-                                {% if episode.content_pdf %}
-                                    <div class="mb-2">
-                                        <a href="{{ episode.content_pdf.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
-                                            <i class="bi bi-eye"></i> View Current PDF
-                                        </a>
-                                    </div>
-                                {% endif %}
-                                <input type="file" class="form-control" id="content_pdf" name="content_pdf" accept=".pdf">
-                            </div>
-                            <div class="col-lg-6 mb-3">
-                                <label for="answer_pdf" class="form-label">Answer / Solution PDF</label>
-                                {% if episode.answer_pdf %}
-                                    <div class="mb-2">
-                                        <a href="{{ episode.answer_pdf.url }}" target="_blank" class="btn btn-sm btn-outline-success">
-                                            <i class="bi bi-eye"></i> View Current Answer PDF
-                                        </a>
-                                    </div>
-                                {% endif %}
-                                <input type="file" class="form-control" id="answer_pdf" name="answer_pdf" accept=".pdf">
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-circle"></i> Save Changes
-                    </button>
-                    <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-secondary">
-                        <i class="bi bi-x-circle"></i> Cancel
-                    </a>
-                    <a href="{% url 'courses:learning_interface_episode' course.id episode.id %}" class="btn btn-info" target="_blank">
-                        <i class="bi bi-eye"></i> Preview Reader
-                    </a>
-                </div>
-            </form>
-        </div>
-
-        <div class="col-xl-3">
-            <div class="editor-sidebar-card mb-3">
-                <h5 class="mb-3">Custom Syntax</h5>
-                <div class="syntax-chip">```answer ... ```</div>
-                <div class="syntax-chip">~~inline answer~~</div>
-                <div class="syntax-chip">/*hidden blank*/</div>
-                <p class="small text-muted mb-0">
-                    `answer` code blocks render as hidden answer cards. Double tildes create inline answer reveals.
-                    `/* ... */` creates a cloze blank that readers can reveal on demand.
-                </p>
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">{{ UI_TEXT.note_information }}</h5>
             </div>
-
-            <div class="editor-sidebar-card mb-3">
-                <h5 class="mb-3">Quiz Notes</h5>
-                <p class="small text-muted mb-0">
-                    Set the note type to <strong>Quiz</strong> when this page should behave like a question sheet.
-                    You can write the prompt in Markdown, attach a PDF question sheet, and hide explanations inside answer blocks.
-                </p>
-            </div>
-
-            <div class="editor-sidebar-card">
-                <h5 class="mb-3">Quick Tips</h5>
-                <ul class="small text-muted mb-0 ps-3">
-                    <li>Paste images directly with Ctrl+V.</li>
-                    <li>Type `@` to insert links to other notes in this notebook.</li>
-                    <li>Preview uses the same answer/cloze renderer as the reader page.</li>
-                </ul>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-lg-6 mb-3">
+                        <label for="title" class="form-label">{{ UI_TEXT.title_label }} *</label>
+                        <input type="text" class="form-control" id="title" name="title" value="{{ episode.title }}" required>
+                    </div>
+                    <div class="col-lg-3 mb-3">
+                        <label for="type" class="form-label">{{ UI_TEXT.type_label }} *</label>
+                        <select class="form-select" id="type" name="type">
+                            <option value="material" {% if episode.type == 'material' %}selected{% endif %}>{{ UI_TEXT.standard_note }}</option>
+                            <option value="quiz" {% if episode.type == 'quiz' %}selected{% endif %}>{{ UI_TEXT.quiz }}</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-3 mb-3">
+                        <label for="order" class="form-label">{{ UI_TEXT.order_label }}</label>
+                        <input type="number" class="form-control" id="order" name="order" value="{{ episode.order }}">
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
+
+        <div class="editor-shell mb-4">
+            <div class="editor-toolbar">
+                <button type="button" class="btn editor-toolbar-btn" data-action="bold" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_bold }}"><i class="bi bi-type-bold"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="italic" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_italic }}"><i class="bi bi-type-italic"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="strikethrough" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_strike }}"><i class="bi bi-type-strikethrough"></i></button>
+                <div class="editor-toolbar-separator"></div>
+                <button type="button" class="btn editor-toolbar-btn" data-action="h1" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_h1 }}">H1</button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="h2" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_h2 }}">H2</button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="h3" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_h3 }}">H3</button>
+                <div class="editor-toolbar-separator"></div>
+                <button type="button" class="btn editor-toolbar-btn" data-action="ul" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_ul }}"><i class="bi bi-list-ul"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="ol" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_ol }}"><i class="bi bi-list-ol"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="quote" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_quote }}"><i class="bi bi-quote"></i></button>
+                <div class="editor-toolbar-separator"></div>
+                <button type="button" class="btn editor-toolbar-btn" data-action="link" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_link }}"><i class="bi bi-link-45deg"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="image" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_image }}"><i class="bi bi-image"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="code" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_code }}"><i class="bi bi-code-square"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="mention" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_mention }}"><i class="bi bi-at"></i></button>
+                <div class="editor-toolbar-separator"></div>
+                <button type="button" class="btn editor-toolbar-btn" data-action="answerblock" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_answer_block }}"><i class="bi bi-eye-slash"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="inlineanswer" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_inline_answer }}"><i class="bi bi-chat-square-text"></i></button>
+                <button type="button" class="btn editor-toolbar-btn" data-action="cloze" data-bs-toggle="tooltip" data-bs-title="{{ UI_TEXT.toolbar_cloze }}"><i class="bi bi-input-cursor-text"></i></button>
+            </div>
+
+            <div class="editor-panels">
+                <div class="editor-panel">
+                    <div class="editor-panel-title">{{ UI_TEXT.markdown_source }}</div>
+                    <textarea class="editor-textarea" id="mdEditor" name="info_page_content" spellcheck="false">{{ episode.info_page_content }}</textarea>
+                    <div class="mention-menu list-group d-none" id="mentionMenu"></div>
+                </div>
+                <div class="editor-panel">
+                    <div class="editor-panel-title">{{ UI_TEXT.preview }}</div>
+                    <div class="editor-preview" id="mdPreview"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-circle"></i> {{ UI_TEXT.save_changes }}
+            </button>
+            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-secondary">
+                <i class="bi bi-x-circle"></i> {{ UI_TEXT.cancel }}
+            </a>
+            <a href="{% url 'courses:learning_interface_episode' course.id episode.id %}" class="btn btn-outline-primary" target="_blank">
+                <i class="bi bi-eye"></i> {{ UI_TEXT.preview_reader }}
+            </a>
+        </div>
+
+        <input type="file" id="imageUploadInput" accept="image/*" style="display: none;">
+    </form>
 </div>
 
 {{ note_suggestions|json_script:"noteSuggestionsData" }}
@@ -315,12 +230,12 @@ const noteSuggestions = JSON.parse(document.getElementById('noteSuggestionsData'
 const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
 const rendererLabels = {
-    answer: 'Answer',
-    showAnswer: 'Show Answer',
-    hideAnswer: 'Hide Answer',
-    blank: 'Blank',
-    showBlank: 'Show Blank',
-    hideBlank: 'Hide Blank',
+    answer: '{{ UI_TEXT.answer|escapejs }}',
+    showAnswer: '{{ UI_TEXT.show_answer|escapejs }}',
+    hideAnswer: '{{ UI_TEXT.hide_answer|escapejs }}',
+    blank: '{{ UI_TEXT.note|escapejs }}',
+    showBlank: '{{ UI_TEXT.show_blank|escapejs }}',
+    hideBlank: '{{ UI_TEXT.hide_blank|escapejs }}',
 };
 
 marked.setOptions({
@@ -328,32 +243,32 @@ marked.setOptions({
     gfm: true,
 });
 
-let previewTimeout;
 function updatePreview() {
-    clearTimeout(previewTimeout);
-    previewTimeout = setTimeout(() => {
-        mdPreview.innerHTML = TSNoteMarkdown.renderMarkdown(mdEditor.value, {
-            sourceIsEscaped: false,
-            labels: rendererLabels,
-        });
-        TSNoteMarkdown.bindRevealToggles(mdPreview, rendererLabels);
-    }, 120);
+    mdPreview.innerHTML = TSNoteMarkdown.renderMarkdown(mdEditor.value, {
+        sourceIsEscaped: false,
+        labels: rendererLabels,
+    });
+    TSNoteMarkdown.bindRevealToggles(mdPreview, {
+        showAnswer: '{{ UI_TEXT.show_answer|escapejs }}',
+        hideAnswer: '{{ UI_TEXT.hide_answer|escapejs }}',
+        showBlank: '{{ UI_TEXT.show_blank|escapejs }}',
+        hideBlank: '{{ UI_TEXT.hide_blank|escapejs }}',
+    });
 }
 
 updatePreview();
 mdEditor.addEventListener('input', updatePreview);
 
-document.querySelectorAll('.md-toolbar-btn').forEach((button) => {
+document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((element) => {
+    new bootstrap.Tooltip(element);
+});
+
+document.querySelectorAll('.editor-toolbar-btn').forEach((button) => {
     button.addEventListener('click', async () => {
         const action = button.dataset.action;
         const selectedText = mdEditor.value.substring(mdEditor.selectionStart, mdEditor.selectionEnd);
-
-        if (action === 'image') {
-            imageUploadInput.click();
-            return;
-        }
-
         let replacement = '';
+
         switch (action) {
             case 'bold':
                 replacement = `**${selectedText || 'bold text'}**`;
@@ -361,20 +276,41 @@ document.querySelectorAll('.md-toolbar-btn').forEach((button) => {
             case 'italic':
                 replacement = `*${selectedText || 'italic text'}*`;
                 break;
+            case 'strikethrough':
+                replacement = `~~${selectedText || 'hidden answer'}~~`;
+                break;
+            case 'h1':
+                replacement = `# ${selectedText || 'Heading 1'}`;
+                break;
             case 'h2':
-                replacement = `## ${selectedText || 'Section title'}`;
+                replacement = `## ${selectedText || 'Heading 2'}`;
+                break;
+            case 'h3':
+                replacement = `### ${selectedText || 'Heading 3'}`;
                 break;
             case 'ul':
                 replacement = `- ${selectedText || 'List item'}`;
                 break;
+            case 'ol':
+                replacement = `1. ${selectedText || 'List item'}`;
+                break;
+            case 'quote':
+                replacement = `> ${selectedText || 'Quote'}`;
+                break;
             case 'link': {
-                const url = prompt('Enter URL:', 'https://');
+                const url = prompt('{{ UI_TEXT.enter_url_prompt|escapejs }}', 'https://');
                 if (!url) return;
                 replacement = `[${selectedText || 'link text'}](${url})`;
                 break;
             }
+            case 'image':
+                imageUploadInput.click();
+                return;
             case 'code':
                 replacement = `\`\`\`\n${selectedText || 'code'}\n\`\`\``;
+                break;
+            case 'mention':
+                replacement = '@';
                 break;
             case 'answerblock':
                 replacement = `\`\`\`answer\n${selectedText || 'Answer and explanation'}\n\`\`\``;
@@ -383,7 +319,7 @@ document.querySelectorAll('.md-toolbar-btn').forEach((button) => {
                 replacement = `~~${selectedText || 'hidden answer'}~~`;
                 break;
             case 'cloze':
-                replacement = `/*${selectedText || 'hidden clue'}*/`;
+                replacement = `/*${selectedText || 'hidden blank'}*/`;
                 break;
             default:
                 return;
@@ -399,7 +335,7 @@ imageUploadInput.addEventListener('change', async (event) => {
         return;
     }
     if (file.size > 10 * 1024 * 1024) {
-        alert('Image size must be less than 10MB');
+        alert('{{ UI_TEXT.image_too_large|escapejs }}');
         event.target.value = '';
         return;
     }
@@ -412,7 +348,7 @@ imageUploadInput.addEventListener('change', async (event) => {
         TSNoteMarkdown.insertAtCursor(mdEditor, `![Image](${imageUrl})`);
     } catch (error) {
         console.error(error);
-        alert('Image upload failed');
+        alert('{{ UI_TEXT.image_upload_failed|escapejs }}');
     }
 
     event.target.value = '';
@@ -423,8 +359,8 @@ TSNoteMarkdown.attachPasteUpload(mdEditor, {
     csrfToken,
     maxSizeBytes: 10 * 1024 * 1024,
     messages: {
-        imageTooLarge: 'Image size must be less than 10MB',
-        uploadFailed: 'Image upload failed',
+        imageTooLarge: '{{ UI_TEXT.image_too_large|escapejs }}',
+        uploadFailed: '{{ UI_TEXT.image_upload_failed|escapejs }}',
     },
 });
 

@@ -46,6 +46,13 @@ def course_list(request):
         'selected_track': track_filter,
         'selected_subject': subject_filter,
         'announcements': Announcement.objects.filter(is_active=True)[:3],
+        'announcement_payload': [
+            {
+                'id': announcement.id,
+                'body': announcement.body,
+            }
+            for announcement in Announcement.objects.filter(is_active=True)[:3]
+        ],
     }
     return render(request, 'courses/course_list.html', context)
 

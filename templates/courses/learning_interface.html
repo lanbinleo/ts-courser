@@ -388,11 +388,11 @@
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 const markdownLabels = {
     answer: '{{ UI_TEXT.answer|escapejs }}',
-    showAnswer: 'Show Answer',
-    hideAnswer: 'Hide Answer',
-    blank: 'Blank',
-    showBlank: 'Show Blank',
-    hideBlank: 'Hide Blank',
+    showAnswer: '{{ UI_TEXT.show_answer|escapejs }}',
+    hideAnswer: '{{ UI_TEXT.hide_answer|escapejs }}',
+    blank: '{{ UI_TEXT.note|escapejs }}',
+    showBlank: '{{ UI_TEXT.show_blank|escapejs }}',
+    hideBlank: '{{ UI_TEXT.hide_blank|escapejs }}',
 };
 
 marked.setOptions({
