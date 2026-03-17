@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
 from django.utils.html import escape
-from .models import Course, Tag, Section, Episode
+from .models import Announcement, Course, Tag, Section, Episode
 from progress.models import UserProgress, EpisodeReadStatus
 
 
@@ -45,6 +45,7 @@ def course_list(request):
         'subject_tags': subject_tags,
         'selected_track': track_filter,
         'selected_subject': subject_filter,
+        'announcements': Announcement.objects.filter(is_active=True)[:3],
     }
     return render(request, 'courses/course_list.html', context)
 

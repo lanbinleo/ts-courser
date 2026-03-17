@@ -4,15 +4,14 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import IntegrityError
 from django.http import JsonResponse
-from django.core.files.storage import default_storage
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from datetime import timedelta
 from .models import User
 from courses.models import Tag
-import os
 import random
 import string
+from ts_courser.i18n import get_ui_language, translate
 
 
 def generate_verification_code():
@@ -135,7 +134,10 @@ def login_view(request):
 
         if user is not None:
             login(request, user)
-            messages.success(request, f'Welcome back, {user.username}!')
+            messages.success(
+                request,
+                translate(get_ui_language(request), 'welcome_back', username=user.username),
+            )
 
             # Redirect based on role
             next_url = request.GET.get('next')
@@ -154,6 +156,16 @@ def logout_view(request):
     logout(request)
     messages.success(request, 'You have been logged out successfully.')
     return redirect('accounts:login')
+
+
+@require_POST
+def set_language(request):
+    """Persist the lightweight UI language preference."""
+    language = request.POST.get('language', 'zh-hans')
+    if language not in ('zh-hans', 'en'):
+        language = 'zh-hans'
+    request.session['ui_language'] = language
+    return redirect(request.POST.get('next') or request.META.get('HTTP_REFERER') or 'courses:course_list')
 
 
 @login_required

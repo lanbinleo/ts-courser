@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Creator Center - TS Notes{% endblock %}
+{% block title %}{{ UI_TEXT.nav_creator_center }} - {{ UI_TEXT.brand_name }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -33,12 +33,12 @@
 <div class="container my-5">
     <div class="row mb-4">
         <div class="col-lg-8">
-            <h1 class="display-5"><i class="bi bi-pencil-square"></i> Creator Center</h1>
-            <p class="text-muted mb-0">Manage your notebooks, keep drafts private, and publish when they are ready.</p>
+            <h1 class="display-5"><i class="bi bi-pencil-square"></i> {{ UI_TEXT.nav_creator_center }}</h1>
+            <p class="text-muted mb-0">{{ UI_TEXT.creator_user_hint }}</p>
         </div>
         <div class="col-lg-4 d-flex align-items-center justify-content-lg-end">
             <a href="{% url 'creator:notebook_create' %}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> Create Notebook
+                <i class="bi bi-plus-circle"></i> {{ UI_TEXT.create_notebook }}
             </a>
         </div>
     </div>
@@ -46,17 +46,17 @@
     <div class="card mb-4">
         <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-                <h5 class="card-title mb-1">Workspace</h5>
+                <h5 class="card-title mb-1">{{ UI_TEXT.creator_workspace }}</h5>
                 <p class="text-muted mb-0">
                     {% if user.is_admin %}
-                        As admin you can also inspect notebooks created by other users.
+                        {{ UI_TEXT.creator_admin_hint }}
                     {% else %}
-                        Only your own notebooks are listed here.
+                        {{ UI_TEXT.creator_user_hint }}
                     {% endif %}
                 </p>
             </div>
             <a href="{% url 'courses:course_list' %}" class="btn btn-outline-primary">
-                <i class="bi bi-grid"></i> Back to Library
+                <i class="bi bi-grid"></i> {{ UI_TEXT.back_to_library }}
             </a>
         </div>
     </div>
@@ -65,10 +65,10 @@
         <table class="table table-hover">
             <thead class="table">
                 <tr>
-                    <th>Notebook</th>
-                    <th>Owner</th>
-                    <th>Status</th>
-                    <th>Updated</th>
+                    <th>{{ UI_TEXT.notebook }}</th>
+                    <th>{{ UI_TEXT.owner }}</th>
+                    <th>{{ UI_TEXT.status }}</th>
+                    <th>{{ UI_TEXT.updated }}</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -79,24 +79,24 @@
                         <td>{{ course.creator.get_display_name }}</td>
                         <td>
                             {% if course.is_published %}
-                                <span class="badge bg-success">Published</span>
+                                <span class="badge bg-success">{{ UI_TEXT.published }}</span>
                             {% else %}
-                                <span class="badge bg-warning">Draft</span>
+                                <span class="badge bg-warning">{{ UI_TEXT.draft }}</span>
                             {% endif %}
                         </td>
                         <td>{{ course.updated_at|date:"Y-m-d H:i" }}</td>
                         <td>
                             <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-primary">
-                                <i class="bi bi-pencil"></i> Edit
+                                <i class="bi bi-pencil"></i> {{ UI_TEXT.edit }}
                             </a>
                             <a href="{% url 'courses:course_overview' course.id %}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-eye"></i> View
+                                <i class="bi bi-eye"></i> {{ UI_TEXT.view }}
                             </a>
                         </td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center text-muted">No notebooks yet</td>
+                        <td colspan="5" class="text-center text-muted">{{ UI_TEXT.no_notebooks }}</td>
                     </tr>
                 {% endfor %}
             </tbody>

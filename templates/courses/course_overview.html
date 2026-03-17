@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ course.title }} - Notebook{% endblock %}
+{% block title %}{{ course.title }} - {{ UI_TEXT.notebook }}{% endblock %}
 
 {% block content %}
 <div class="container my-5">
@@ -8,7 +8,7 @@
         <div class="col-lg-8">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="{% url 'courses:course_list' %}">Notebook Library</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'courses:course_list' %}">{{ UI_TEXT.nav_library }}</a></li>
                     <li class="breadcrumb-item active">{{ course.title }}</li>
                 </ol>
             </nav>
@@ -17,7 +17,7 @@
                 <h1 class="display-5 mb-0">{{ course.title }}</h1>
                 {% if can_edit %}
                     <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-outline-primary ms-3">
-                        <i class="bi bi-pencil"></i> Manage Notebook
+                        <i class="bi bi-pencil"></i> {{ UI_TEXT.manage_notebook }}
                     </a>
                 {% endif %}
             </div>
@@ -30,7 +30,7 @@
             </div>
 
             <p class="text-muted">
-                <i class="bi bi-person"></i> Shared by {{ course.creator.get_display_name }}
+                <i class="bi bi-person"></i> {{ UI_TEXT.shared_by }} {{ course.creator.get_display_name }}
             </p>
         </div>
 
@@ -43,24 +43,24 @@
 
     <div class="card bg-light mb-4">
         <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-journal-text"></i> Notebook Summary</h5>
+            <h5 class="card-title"><i class="bi bi-journal-text"></i> {{ UI_TEXT.notebook_summary }}</h5>
             <div class="row text-center">
                 <div class="col-md-4 mb-3 mb-md-0">
                     <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
                         <div class="fs-3 fw-bold">{{ total_sections }}</div>
-                        <div class="text-muted">Sections</div>
+                        <div class="text-muted">{{ UI_TEXT.sections }}</div>
                     </div>
                 </div>
                 <div class="col-md-4 mb-3 mb-md-0">
                     <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
                         <div class="fs-3 fw-bold">{{ total_episodes }}</div>
-                        <div class="text-muted">Notes</div>
+                        <div class="text-muted">{{ UI_TEXT.notes }}</div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
                         <div class="fs-6 fw-bold">{{ course.updated_at|date:"Y-m-d H:i" }}</div>
-                        <div class="text-muted">Last Updated</div>
+                        <div class="text-muted">{{ UI_TEXT.last_updated }}</div>
                     </div>
                 </div>
             </div>
@@ -69,7 +69,7 @@
 
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-primary text-white">
-            <h5 class="mb-0"><i class="bi bi-list-ul"></i> Notebook Structure</h5>
+            <h5 class="mb-0"><i class="bi bi-list-ul"></i> {{ UI_TEXT.notebook_structure }}</h5>
         </div>
         <div class="list-group list-group-flush">
             {% for section in course.sections.all %}
@@ -82,13 +82,13 @@
                                 {{ episode.title }}
                             </li>
                         {% empty %}
-                            <li class="text-muted">No notes yet</li>
+                            <li class="text-muted">{{ UI_TEXT.no_notes_yet }}</li>
                         {% endfor %}
                     </ul>
                 </div>
             {% empty %}
                 <div class="list-group-item text-muted">
-                    No sections available yet
+                    {{ UI_TEXT.no_sections }}
                 </div>
             {% endfor %}
         </div>
@@ -97,7 +97,7 @@
     {% if recent_notes %}
         <div class="card shadow-sm mb-4">
             <div class="card-header">
-                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Recently Updated Notes</h5>
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> {{ UI_TEXT.recent_notes }}</h5>
             </div>
             <div class="list-group list-group-flush">
                 {% for episode in recent_notes %}
@@ -114,7 +114,7 @@
 
     <div class="text-center">
         <a href="{% url 'courses:learning_interface' course.id %}" class="btn btn-success btn-lg">
-            <i class="bi bi-book"></i> Open Notebook
+            <i class="bi bi-book"></i> {{ UI_TEXT.open_notebook }}
         </a>
     </div>
 </div>

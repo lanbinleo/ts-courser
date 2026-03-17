@@ -1,5 +1,12 @@
 from django.contrib import admin
-from .models import Tag, Course, Section, Episode
+from .models import Announcement, Tag, Course, Section, Episode
+
+
+@admin.register(Announcement)
+class AnnouncementAdmin(admin.ModelAdmin):
+    list_display = ['title', 'is_active', 'updated_at']
+    list_filter = ['is_active', 'updated_at']
+    search_fields = ['title', 'body']
 
 
 @admin.register(Tag)

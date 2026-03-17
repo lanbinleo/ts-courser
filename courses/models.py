@@ -26,6 +26,20 @@ class Tag(models.Model):
         verbose_name_plural = 'catalog tags'
 
 
+class Announcement(models.Model):
+    title = models.CharField(max_length=120)
+    body = models.TextField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+
 class Course(models.Model):
     """
     Main course model containing sections and episodes.
