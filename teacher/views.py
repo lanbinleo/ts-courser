@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.db import models
+from django.urls import reverse
 from courses.models import Course, Section, Episode, Tag
 import magic
 import os
@@ -222,6 +223,19 @@ def episode_edit(request, episode_id):
     context = {
         'episode': episode,
         'course': episode.section.course,
+        'note_suggestions': [
+            {
+                'title': sibling.title,
+                'type': sibling.get_type_display(),
+                'section': sibling.section.title,
+                'url': reverse('courses:learning_interface_episode', args=[episode.section.course.id, sibling.id]),
+                'search': f"{sibling.title} {sibling.section.title}".lower(),
+            }
+            for sibling in Episode.objects.filter(section__course=episode.section.course)
+            .exclude(id=episode.id)
+            .select_related('section')
+            .order_by('section__order', 'order', 'id')
+        ],
     }
     return render(request, 'teacher/episode_edit.html', context)
 

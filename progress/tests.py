@@ -1,5 +1,9 @@
 from django.test import TestCase
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
+from io import BytesIO
+
+from PIL import Image
 
 from accounts.models import User
 from courses.models import Course, Episode, Section
@@ -41,3 +45,25 @@ class ProgressSecurityTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+    def test_image_upload_endpoint_accepts_pasted_images(self):
+        self.client.force_login(self.owner)
+        image = Image.new('RGB', (8, 8), color='purple')
+        buffer = BytesIO()
+        image.save(buffer, format='PNG')
+        buffer.seek(0)
+        upload = SimpleUploadedFile('paste.png', buffer.read(), content_type='image/png')
+
+        response = self.client.post(reverse('progress:vditor_upload'), {'file[]': upload})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['code'], 0)
+
+    def test_image_upload_endpoint_rejects_non_images(self):
+        self.client.force_login(self.owner)
+        upload = SimpleUploadedFile('note.txt', b'not-an-image', content_type='text/plain')
+
+        response = self.client.post(reverse('progress:vditor_upload'), {'file[]': upload})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['code'], 1)

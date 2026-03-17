@@ -29,3 +29,15 @@ class RegistrationTests(TestCase):
         user = User.objects.get(username='creator1')
         self.assertEqual(user.role, 'student')
         self.assertTrue(user.is_email_verified)
+
+    def test_language_switch_persists_choice_in_session(self):
+        response = self.client.post(
+            reverse('accounts:set_language'),
+            {
+                'language': 'en',
+                'next': reverse('accounts:login'),
+            },
+        )
+
+        self.assertRedirects(response, reverse('accounts:login'))
+        self.assertEqual(self.client.session['ui_language'], 'en')

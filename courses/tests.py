@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from .models import Course, Episode, Section
+from .models import Announcement, Course, Episode, Section
 
 
 class NotebookAccessTests(TestCase):
@@ -47,6 +47,11 @@ class NotebookAccessTests(TestCase):
             order=0,
             info_page_content='Secret',
         )
+        Announcement.objects.create(
+            title='Exam Week',
+            body='Upload your best review notes this week.',
+            is_active=True,
+        )
 
     def test_library_only_shows_published_notebooks(self):
         self.client.force_login(self.viewer)
@@ -55,6 +60,17 @@ class NotebookAccessTests(TestCase):
 
         self.assertContains(response, 'Published Notebook')
         self.assertNotContains(response, 'Private Draft Notebook')
+        self.assertContains(response, 'Exam Week')
+
+    def test_library_respects_lightweight_i18n_choice(self):
+        session = self.client.session
+        session['ui_language'] = 'en'
+        session.save()
+        self.client.force_login(self.viewer)
+
+        response = self.client.get(reverse('courses:course_list'))
+
+        self.assertContains(response, 'Notebook Library')
 
     def test_owner_can_view_draft_notebook_overview(self):
         self.client.force_login(self.owner)
@@ -84,3 +100,15 @@ class NotebookAccessTests(TestCase):
             r"\u0026lt\u003Bscript\u0026gt\u003Balert(\u0026quot\u003Bx\u0026quot\u003B)\u0026lt\u003B/script\u0026gt\u003B",
             html=False,
         )
+
+    def test_quiz_note_is_labeled_in_reader(self):
+        self.published_episode.type = 'quiz'
+        self.published_episode.save(update_fields=['type'])
+        self.client.force_login(self.viewer)
+
+        response = self.client.get(
+            reverse('courses:learning_interface_episode', args=[self.published_course.id, self.published_episode.id])
+        )
+
+        self.assertContains(response, '测验')
+        self.assertContains(response, 'TSNoteMarkdown.renderMarkdown')

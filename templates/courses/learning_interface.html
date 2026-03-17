@@ -1,10 +1,9 @@
 {% extends 'base.html' %}
-{% load course_filters %}
+{% load static course_filters %}
 
 {% block title %}{{ course.title }} - Notebook Reader{% endblock %}
 
 {% block extra_css %}
-<!-- PDF.js -->
 <style>
 .sidebar {
     height: calc(100vh - 56px);
@@ -29,7 +28,7 @@
 
 .sidebar-toggle {
     position: fixed;
-    left: calc(16.666% - 15px); /* col-md-2 is 16.666%, minus half button width */
+    left: calc(16.666% - 15px);
     top: 50%;
     transform: translateY(-50%);
     z-index: 1000;
@@ -79,7 +78,7 @@
 }
 
 .episode-read {
-    opacity: 0.7;
+    opacity: 0.75;
 }
 
 #pdf-canvas {
@@ -96,10 +95,10 @@
     max-width: 980px;
     margin: 0 auto;
     padding: 45px;
-    background: var(--bg-secondary);
+    background: linear-gradient(180deg, rgba(168, 85, 184, 0.08), transparent 160px), var(--bg-secondary);
     color: var(--text-primary);
-    line-height: 1.6;
-    border-radius: 8px;
+    line-height: 1.7;
+    border-radius: 12px;
 }
 
 .markdown-body h1, .markdown-body h2, .markdown-body h3 {
@@ -130,6 +129,12 @@
     background-color: transparent;
 }
 
+.markdown-body img {
+    max-width: 100%;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
 .accordion-button {
     background-color: var(--bg-secondary);
     color: var(--text-primary);
@@ -145,15 +150,30 @@
     box-shadow: 0 0 0 0.25rem rgba(136, 56, 144, 0.25);
 }
 
-.accordion-body {
-    background-color: var(--bg-secondary);
-    color: var(--text-primary);
-}
-
+.accordion-body,
 .list-group-item {
     background-color: var(--bg-secondary);
     color: var(--text-primary);
     border-color: var(--border-color);
+}
+
+.ts-answer-block .card-body {
+    background-color: var(--bg-tertiary);
+    border-radius: 0.75rem;
+}
+
+.ts-inline-reveal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0.15rem;
+}
+
+.quiz-banner {
+    background: linear-gradient(135deg, rgba(136, 56, 144, 0.15), rgba(168, 85, 184, 0.08));
+    border: 1px solid rgba(136, 56, 144, 0.18);
+    border-radius: 0.9rem;
+    padding: 1rem 1.2rem;
 }
 </style>
 {% endblock %}
@@ -161,14 +181,12 @@
 {% block content %}
 {% csrf_token %}
 
-<!-- Sidebar Toggle Button -->
 <button class="sidebar-toggle" id="sidebarToggle" type="button">
     <i class="bi bi-chevron-left" id="toggleIcon"></i>
 </button>
 
 <div class="container-fluid p-0">
     <div class="row g-0">
-        <!-- Left Sidebar -->
         <div class="col-md-2 sidebar border-end" id="sidebar">
             <div class="p-3">
                 <h5 class="mb-3">
@@ -177,7 +195,6 @@
                     </a>
                 </h5>
 
-                <!-- Sections and Episodes -->
                 <div class="accordion" id="sectionsAccordion">
                     {% for section in sections %}
                         <div class="accordion-item">
@@ -200,14 +217,23 @@
                                                data-episode-id="{{ episode.id }}">
                                                 <div class="d-flex justify-content-between align-items-center">
                                                     <span>
-                                <i class="bi bi-file-text"></i>
+                                                        {% if episode.type == 'quiz' %}
+                                                            <i class="bi bi-patch-question"></i>
+                                                        {% else %}
+                                                            <i class="bi bi-file-text"></i>
+                                                        {% endif %}
                                                         {{ episode.title }}
                                                     </span>
-                                                    {% if read_status_dict|get_item:episode.id %}
-                                                        <span class="badge bg-success">
-                                                            <i class="bi bi-check-circle"></i>
-                                                        </span>
-                                                    {% endif %}
+                                                    <span class="d-flex align-items-center gap-1">
+                                                        {% if episode.type == 'quiz' %}
+                                                            <span class="badge bg-warning text-dark">{{ UI_TEXT.quiz }}</span>
+                                                        {% endif %}
+                                                        {% if read_status_dict|get_item:episode.id %}
+                                                            <span class="badge bg-success">
+                                                                <i class="bi bi-check-circle"></i>
+                                                            </span>
+                                                        {% endif %}
+                                                    </span>
                                                 </div>
                                             </a>
                                         {% endfor %}
@@ -220,15 +246,15 @@
             </div>
         </div>
 
-        <!-- Main Content Area -->
         <div class="col-md-10 content-area" id="contentArea">
             {% if current_episode %}
-                <!-- Episode Header -->
-                <div class="d-flex justify-content-between align-items-start mb-4">
+                <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
                     <div>
                         <h2>{{ current_episode.title }}</h2>
                         <p class="text-muted">
-                            <span class="badge bg-primary">Note</span>
+                            <span class="badge {% if current_episode.type == 'quiz' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
+                                {% if current_episode.type == 'quiz' %}{{ UI_TEXT.quiz }}{% else %}{{ UI_TEXT.note }}{% endif %}
+                            </span>
                             {{ current_episode.section.title }}
                         </p>
                     </div>
@@ -238,40 +264,55 @@
                                 data-episode-id="{{ current_episode.id }}"
                                 data-is-read="{{ current_read_status.is_read|yesno:'true,false' }}">
                             {% if current_read_status.is_read %}
-                                <i class="bi bi-check-circle-fill"></i> Mark as Unread
+                                <i class="bi bi-check-circle-fill"></i> {{ UI_TEXT.mark_unread }}
                             {% else %}
-                                <i class="bi bi-circle"></i> Mark as Read
+                                <i class="bi bi-circle"></i> {{ UI_TEXT.mark_read }}
                             {% endif %}
                         </button>
 
                         {% if can_edit %}
                             <a href="{% url 'creator:note_edit' current_episode.id %}" class="btn btn-warning">
-                                <i class="bi bi-pencil"></i> Edit Note
+                                <i class="bi bi-pencil"></i> {{ UI_TEXT.edit_note }}
                             </a>
                         {% endif %}
                     </div>
                 </div>
 
-                <!-- Episode Content Tabs -->
+                {% if current_episode.type == 'quiz' %}
+                    <div class="quiz-banner mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                            <div>
+                                <strong>{{ UI_TEXT.quiz }}</strong>
+                                <div class="text-muted small">This note is presented as a practice sheet. Hidden answer blocks stay collapsed until you reveal them.</div>
+                            </div>
+                            {% if current_episode.answer_pdf %}
+                                <a href="{{ current_episode.answer_pdf.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i> {{ UI_TEXT.download_answer_key }}
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
                 <div class="card">
                     <div class="card-header">
                         <ul class="nav nav-tabs card-header-tabs" id="episodeTabs" role="tablist">
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link active" id="info-tab" data-bs-toggle="tab" data-bs-target="#info" type="button" role="tab">
-                                    <i class="bi bi-info-circle"></i> Note
+                                    <i class="bi bi-info-circle"></i> {% if current_episode.type == 'quiz' %}{{ UI_TEXT.quiz }}{% else %}{{ UI_TEXT.note }}{% endif %}
                                 </button>
                             </li>
                             {% if current_episode.content_pdf %}
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="material-tab" data-bs-toggle="tab" data-bs-target="#material" type="button" role="tab">
-                                        <i class="bi bi-file-pdf"></i> Attachment
+                                        <i class="bi bi-file-pdf"></i> {{ UI_TEXT.attachment }}
                                     </button>
                                 </li>
                             {% endif %}
                             {% if current_episode.answer_pdf and current_episode.type == 'quiz' %}
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="answer-tab" data-bs-toggle="tab" data-bs-target="#answer" type="button" role="tab">
-                                        <i class="bi bi-check-circle"></i> Answer
+                                        <i class="bi bi-check-circle"></i> {{ UI_TEXT.answer }}
                                     </button>
                                 </li>
                             {% endif %}
@@ -279,23 +320,21 @@
                     </div>
                     <div class="card-body">
                         <div class="tab-content" id="episodeTabContent">
-                            <!-- Info Tab -->
                             <div class="tab-pane fade show active" id="info" role="tabpanel">
                                 {% if current_episode.info_page_content %}
                                     <div id="markdown-content" class="markdown-body"></div>
                                 {% else %}
                                     <div class="alert alert-info">
-                                        <i class="bi bi-info-circle"></i> No markdown note content has been written yet.
+                                        <i class="bi bi-info-circle"></i> {{ UI_TEXT.no_markdown_note }}
                                     </div>
                                 {% endif %}
                             </div>
 
-                            <!-- Material Tab -->
                             {% if current_episode.content_pdf %}
                                 <div class="tab-pane fade" id="material" role="tabpanel">
                                     <div class="text-center mb-3">
                                         <a href="{{ current_episode.content_pdf.url }}" target="_blank" class="btn btn-primary">
-                                            <i class="bi bi-download"></i> Download File
+                                            <i class="bi bi-download"></i> {{ UI_TEXT.download_file }}
                                         </a>
                                         <button class="btn btn-secondary" id="prevPage">
                                             <i class="bi bi-arrow-left"></i> Previous
@@ -311,14 +350,13 @@
                                 </div>
                             {% endif %}
 
-                            <!-- Answer Tab -->
                             {% if current_episode.answer_pdf and current_episode.type == 'quiz' %}
                                 <div class="tab-pane fade" id="answer" role="tabpanel">
                                     <div class="alert alert-success">
-                                        <i class="bi bi-check-circle"></i> Answer key is available for download.
+                                        <i class="bi bi-check-circle"></i> {{ UI_TEXT.answer_available }}
                                     </div>
                                     <a href="{{ current_episode.answer_pdf.url }}" target="_blank" class="btn btn-success btn-lg">
-                                        <i class="bi bi-download"></i> Download Answer Key
+                                        <i class="bi bi-download"></i> {{ UI_TEXT.download_answer_key }}
                                     </a>
                                 </div>
                             {% endif %}
@@ -328,13 +366,12 @@
 
                 {% if not current_episode.info_page_content and not current_episode.content_pdf and not current_episode.answer_pdf %}
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle"></i> No content is available for this note yet.
+                        <i class="bi bi-exclamation-triangle"></i> {{ UI_TEXT.no_note_content }}
                     </div>
                 {% endif %}
-
             {% else %}
                 <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> Please select an episode from the sidebar to begin learning.
+                    <i class="bi bi-info-circle"></i> {{ UI_TEXT.select_note_prompt }}
                 </div>
             {% endif %}
         </div>
@@ -343,22 +380,36 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Marked.js for markdown -->
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<!-- PDF.js -->
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="{% static 'js/notebook_markdown.js' %}"></script>
 
 <script>
-// CSRF token for AJAX requests
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+const markdownLabels = {
+    answer: '{{ UI_TEXT.answer|escapejs }}',
+    showAnswer: 'Show Answer',
+    hideAnswer: 'Hide Answer',
+    blank: 'Blank',
+    showBlank: 'Show Blank',
+    hideBlank: 'Hide Blank',
+};
 
-// Markdown rendering with server-escaped source to prevent XSS
+marked.setOptions({
+    breaks: true,
+    gfm: true,
+});
+
 {% if current_episode.info_page_content %}
 const markdownContent = `{{ safe_markdown_content|escapejs }}`;
-document.getElementById('markdown-content').innerHTML = marked.parse(markdownContent);
+const markdownTarget = document.getElementById('markdown-content');
+markdownTarget.innerHTML = TSNoteMarkdown.renderMarkdown(markdownContent, {
+    sourceIsEscaped: true,
+    labels: markdownLabels,
+});
+TSNoteMarkdown.bindRevealToggles(markdownTarget, markdownLabels);
 {% endif %}
 
-// Mark as read/unread functionality
 const markReadBtn = document.getElementById('markReadBtn');
 if (markReadBtn) {
     markReadBtn.addEventListener('click', async function() {
@@ -385,7 +436,6 @@ if (markReadBtn) {
     });
 }
 
-// PDF.js rendering
 {% if current_episode.content_pdf %}
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
@@ -445,7 +495,6 @@ function onNextPage() {
 document.getElementById('prevPage').addEventListener('click', onPrevPage);
 document.getElementById('nextPage').addEventListener('click', onNextPage);
 
-// Load PDF
 pdfjsLib.getDocument('{{ current_episode.content_pdf.url }}').promise.then(function(pdfDoc_) {
     pdfDoc = pdfDoc_;
     document.getElementById('pageCount').textContent = pdfDoc.numPages;
@@ -453,7 +502,6 @@ pdfjsLib.getDocument('{{ current_episode.content_pdf.url }}').promise.then(funct
 });
 {% endif %}
 
-// Sidebar toggle functionality
 document.getElementById('sidebarToggle').addEventListener('click', function(e) {
     e.preventDefault();
     e.stopPropagation();

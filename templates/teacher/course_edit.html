@@ -229,9 +229,14 @@
                             <span class="badge bg-secondary ms-2">{{ section.episodes.all|length }} notes</span>
                         </div>
                         <div>
-                            <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); addEpisode({{ section.id }})">
-                                <i class="bi bi-plus"></i> Add Note
-                            </button>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); addEpisode({{ section.id }}, 'material')">
+                                    <i class="bi bi-plus"></i> Add Note
+                                </button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); addEpisode({{ section.id }}, 'quiz')">
+                                    <i class="bi bi-patch-question"></i> Add Quiz
+                                </button>
+                            </div>
                             <i class="bi bi-chevron-down"></i>
                         </div>
                     </div>
@@ -245,7 +250,7 @@
                                         {% if episode.type == 'material' %}
                                             <i class="bi bi-file-text text-primary"></i>
                                         {% else %}
-                                            <i class="bi bi-question-circle text-success"></i>
+                                            <i class="bi bi-patch-question text-success"></i>
                                         {% endif %}
                                         <span class="ms-2">{{ episode.title }}</span>
 
@@ -274,7 +279,7 @@
                                 </div>
                             {% empty %}
                                 <div class="list-group-item text-muted text-center py-4">
-                                    <i class="bi bi-inbox"></i> No notes yet. Click "Add Note" to create one.
+                                    <i class="bi bi-inbox"></i> No notes yet. Click "Add Note" or "Add Quiz" to create one.
                                 </div>
                             {% endfor %}
                         </div>
@@ -323,14 +328,16 @@
     {% csrf_token %}
     <input type="hidden" name="section_id" id="episodeSectionId">
     <input type="hidden" name="title" value="New Note">
-    <input type="hidden" name="type" value="material">
+    <input type="hidden" name="type" id="episodeTypeInput" value="material">
 </form>
 
 <script>
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-function addEpisode(sectionId) {
+function addEpisode(sectionId, type) {
     document.getElementById('episodeSectionId').value = sectionId;
+    document.getElementById('episodeTypeInput').value = type || 'material';
+    document.querySelector('#addEpisodeForm input[name="title"]').value = type === 'quiz' ? 'New Quiz' : 'New Note';
     document.getElementById('addEpisodeForm').submit();
 }
 
