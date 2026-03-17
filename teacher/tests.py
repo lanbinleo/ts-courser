@@ -200,3 +200,20 @@ class CreatorCenterTests(TestCase):
         self.assertContains(response, '提交申请')
         self.assertContains(response, '最低字数')
         self.assertNotContains(response, 'Owner Notebook')
+
+    def test_note_editor_preview_panel_has_scroll_height_cap(self):
+        section = Section.objects.create(course=self.owner_course, title='Week 1', order=0)
+        episode = Episode.objects.create(
+            section=section,
+            title='Long Note',
+            type='material',
+            order=0,
+            review_status='draft',
+        )
+        self.client.force_login(self.owner)
+
+        response = self.client.get(reverse('creator:note_edit', args=[episode.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'max-height: 70vh;')
+        self.assertContains(response, 'overflow-y: auto;')
