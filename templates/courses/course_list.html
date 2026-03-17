@@ -82,7 +82,7 @@
                         <img src="{{ course.thumbnail.url }}" class="card-img-top" alt="{{ course.title }}" style="height: 200px; object-fit: cover;">
                     {% else %}
                         <div class="card-img-top bg-primary d-flex align-items-center justify-content-center text-white" style="height: 200px;">
-                            <i class="bi bi-journal-richtext" style="font-size: 4rem;"></i>
+                            <i class="bi bi-journal-bookmark-fill" style="font-size: 4rem;"></i>
                         </div>
                     {% endif %}
 
@@ -90,7 +90,7 @@
                         <h5 class="card-title">{{ course.title }}</h5>
                         <p class="card-text text-muted">{{ course.description|truncatewords:20 }}</p>
                         <p class="small text-muted mb-2">
-                            <i class="bi bi-person"></i> {{ UI_TEXT.shared_by }} {{ course.creator.get_display_name }}
+                            <i class="bi bi-person"></i> {{ UI_TEXT.shared_by_label }} <a href="{% url 'accounts:user_detail' course.creator.username %}">{{ course.creator.get_display_name }}</a>
                         </p>
                         <div class="mb-2">
                             {% for tag in course.tags.all %}
@@ -142,3 +142,4 @@ announcementPayload.forEach((announcement) => {
 });
 </script>
 {% endblock %}
+

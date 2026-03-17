@@ -11,6 +11,12 @@
     object-position: center;
 }
 
+.summary-shell,
+.overview-surface {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+}
+
 .summary-stat {
     min-height: 132px;
     display: flex;
@@ -53,10 +59,10 @@
                 </ol>
             </nav>
 
-            <div class="d-flex align-items-center mb-3">
+            <div class="d-flex align-items-center mb-3 flex-wrap gap-2">
                 <h1 class="display-5 mb-0">{{ course.title }}</h1>
                 {% if can_edit %}
-                    <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-outline-primary ms-3">
+                    <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-outline-primary ms-lg-3">
                         <i class="bi bi-pencil"></i> {{ UI_TEXT.manage_notebook }}
                     </a>
                 {% endif %}
@@ -70,7 +76,7 @@
             </div>
 
             <p class="text-muted">
-                <i class="bi bi-person"></i> {{ UI_TEXT.shared_by }} {{ course.creator.get_display_name }}
+                <i class="bi bi-person"></i> {{ UI_TEXT.shared_by_label }} <a href="{% url 'accounts:user_detail' course.creator.username %}">{{ course.creator.get_display_name }}</a>
             </p>
         </div>
 
@@ -81,9 +87,9 @@
         </div>
     </div>
 
-    <div class="card bg-light mb-4">
+    <div class="card summary-shell mb-4">
         <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-journal-text"></i> {{ UI_TEXT.notebook_summary }}</h5>
+            <h5 class="card-title"><i class="bi bi-journal-bookmark"></i> {{ UI_TEXT.notebook_summary }}</h5>
             <div class="row text-center">
                 <div class="col-md-4 mb-3 mb-md-0">
                     <div class="p-3 rounded summary-stat" style="background-color: var(--bg-tertiary);">
@@ -109,11 +115,11 @@
 
     <div class="mb-4">
         <a href="{% url 'courses:learning_interface' course.id %}" class="btn btn-success btn-lg">
-            <i class="bi bi-book"></i> {{ UI_TEXT.open_notebook }}
+            <i class="bi bi-journal-bookmark-fill"></i> {{ UI_TEXT.open_notebook }}
         </a>
     </div>
 
-    <div class="card shadow-sm mb-4">
+    <div class="card overview-surface shadow-sm mb-4">
         <div class="card-header bg-primary text-white">
             <h5 class="mb-0"><i class="bi bi-list-ul"></i> {{ UI_TEXT.notebook_structure }}</h5>
         </div>
@@ -133,15 +139,13 @@
                     </div>
                 </div>
             {% empty %}
-                <div class="list-group-item text-muted">
-                    {{ UI_TEXT.no_sections }}
-                </div>
+                <div class="list-group-item text-muted">{{ UI_TEXT.no_sections }}</div>
             {% endfor %}
         </div>
     </div>
 
     {% if recent_notes %}
-        <div class="card shadow-sm mb-4">
+        <div class="card overview-surface shadow-sm mb-4">
             <div class="card-header">
                 <h5 class="mb-0"><i class="bi bi-clock-history"></i> {{ UI_TEXT.recent_notes }}</h5>
             </div>
@@ -157,6 +161,5 @@
             </div>
         </div>
     {% endif %}
-
 </div>
 {% endblock %}

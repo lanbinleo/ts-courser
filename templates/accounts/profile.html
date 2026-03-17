@@ -1,109 +1,155 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ profile_user.get_display_name }} - Profile{% endblock %}
+{% block title %}{% if is_own_profile %}{{ UI_TEXT.profile_center_title }}{% else %}{{ profile_user.get_display_name }} - {{ UI_TEXT.user_page_title }}{% endif %}{% endblock %}
+
+{% block extra_css %}
+<style>
+.profile-hero {
+    background: linear-gradient(135deg, rgba(136, 56, 144, 0.16), rgba(23, 162, 184, 0.12));
+    border: 1px solid var(--border-color);
+}
+
+.profile-avatar {
+    width: 132px;
+    height: 132px;
+    object-fit: cover;
+    border: 4px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 10px 30px var(--shadow-color);
+}
+
+.profile-stat {
+    background-color: var(--bg-tertiary);
+}
+
+.notebook-card,
+.info-card {
+    border: 1px solid var(--border-color);
+}
+</style>
+{% endblock %}
 
 {% block content %}
 <div class="container my-5">
-    <div class="row">
-        <!-- Profile Card -->
-        <div class="col-lg-4 mb-4">
-            <div class="card shadow-sm">
-                <div class="card-body text-center">
-                    <!-- Avatar -->
-                    <img src="{{ profile_user.get_avatar_url }}"
-                         alt="{{ profile_user.username }}"
-                         class="rounded-circle mb-3"
-                         style="width: 150px; height: 150px; object-fit: cover; border: 3px solid var(--primary-color);">
-
-                    <!-- Display Name -->
-                    <h3 class="mb-1">{{ profile_user.get_display_name }}</h3>
-                    <p class="text-muted mb-2">@{{ profile_user.username }}</p>
-
-                    <!-- Role Badge -->
-                    {% if profile_user.is_admin %}
-                        <span class="badge bg-danger mb-3">
-                            <i class="bi bi-shield-check"></i> Admin
-                        </span>
-                    {% else %}
-                        <span class="badge bg-success mb-3">
-                            <i class="bi bi-pencil-square"></i> Creator
-                        </span>
-                    {% endif %}
-
-                    <!-- Stats -->
-                    <div class="row mt-3">
-                        <div class="col-6">
-                            <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
-                                <h4 class="mb-0">{{ notebook_count }}</h4>
-                                <small class="text-muted">Notebooks</small>
-                            </div>
-                        </div>
-                        <div class="col-6">
-                            <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
-                                <h4 class="mb-0">{{ published_notebook_count }}</h4>
-                                <small class="text-muted">Published</small>
-                            </div>
-                        </div>
+    <div class="card profile-hero shadow-sm mb-4">
+        <div class="card-body p-4 p-lg-5">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-2 text-center text-lg-start">
+                    <img src="{{ profile_user.get_avatar_url }}" alt="{{ profile_user.username }}" class="rounded-circle profile-avatar">
+                </div>
+                <div class="col-lg-7">
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                        <h1 class="h2 mb-0">{{ profile_user.get_display_name }}</h1>
+                        {% if profile_user.is_admin %}
+                            <span class="badge bg-danger">{{ UI_TEXT.admin_badge }}</span>
+                        {% elif profile_user.can_create_notebooks %}
+                            <span class="badge bg-success">{{ UI_TEXT.creator_badge }}</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ UI_TEXT.member_badge }}</span>
+                        {% endif %}
                     </div>
-
-                    <!-- Edit Profile Button (only for own profile) -->
-                    {% if is_own_profile %}
-                        <div class="mt-3">
-                            <a href="{% url 'accounts:profile_edit' %}" class="btn btn-primary w-100">
-                                <i class="bi bi-pencil"></i> Edit Profile
+                    <div class="text-muted mb-2">@{{ profile_user.username }}</div>
+                    <div class="text-muted small mb-3">{{ UI_TEXT.profile_verified_email }}: {{ masked_email }}</div>
+                    <p class="mb-0">{% if profile_user.bio %}{{ profile_user.bio }}{% else %}<span class="text-muted">{{ UI_TEXT.profile_no_bio }}</span>{% endif %}</p>
+                </div>
+                <div class="col-lg-3">
+                    <div class="d-grid gap-2">
+                        {% if is_own_profile %}
+                            <a href="{% url 'accounts:profile_edit' %}" class="btn btn-primary">
+                                <i class="bi bi-pencil"></i> {{ UI_TEXT.profile_edit_button }}
                             </a>
-                        </div>
-                    {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card profile-stat shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="h2 mb-1">{{ notebook_count }}</div>
+                    <div class="text-muted">{{ UI_TEXT.notebook }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card profile-stat shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="h2 mb-1">{{ published_notebook_count }}</div>
+                    <div class="text-muted">{{ UI_TEXT.profile_published_notebooks }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card profile-stat shadow-sm h-100">
+                <div class="card-body text-center">
+                    <div class="h6 mb-1">{{ profile_user.created_at|date:"Y-m-d" }}</div>
+                    <div class="text-muted">{{ UI_TEXT.profile_member_since }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card info-card shadow-sm mb-4">
+                <div class="card-header"><h5 class="mb-0"><i class="bi bi-signpost-split"></i> {{ UI_TEXT.profile_learning_tracks }}</h5></div>
+                <div class="card-body">
+                    {% for tag in track_tags %}
+                        <span class="badge bg-primary me-1 mb-1">{{ tag.name }}</span>
+                    {% empty %}
+                        <p class="text-muted mb-0">{{ UI_TEXT.profile_no_tracks }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card info-card shadow-sm">
+                <div class="card-header"><h5 class="mb-0"><i class="bi bi-mortarboard"></i> {{ UI_TEXT.profile_learning_list }}</h5></div>
+                <div class="card-body">
+                    {% for enrollment in enrolled_courses %}
+                        <a href="{% url 'courses:course_overview' enrollment.course.id %}" class="d-block text-decoration-none mb-2">{{ enrollment.course.title }}</a>
+                    {% empty %}
+                        <p class="text-muted mb-0">{{ UI_TEXT.profile_no_learning_list }}</p>
+                    {% endfor %}
                 </div>
             </div>
         </div>
 
-        <!-- Profile Details -->
         <div class="col-lg-8">
-            <div class="card shadow-sm mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> About</h5>
-                </div>
-                <div class="card-body">
-                    {% if profile_user.bio %}
-                        <p class="mb-0">{{ profile_user.bio }}</p>
-                    {% else %}
-                        <p class="text-muted mb-0">
-                            <i>No bio provided yet.</i>
-                        </p>
-                    {% endif %}
+            <div class="card notebook-card shadow-sm mb-4">
+                <div class="card-header"><h5 class="mb-0"><i class="bi bi-journal-bookmark"></i> {{ UI_TEXT.profile_published_notebooks }}</h5></div>
+                <div class="list-group list-group-flush">
+                    {% for notebook in published_notebooks %}
+                        <a href="{% url 'courses:course_overview' notebook.id %}" class="list-group-item list-group-item-action py-3">
+                            <div class="d-flex justify-content-between align-items-start gap-3">
+                                <div>
+                                    <div class="fw-semibold">{{ notebook.title }}</div>
+                                    <div class="text-muted small mt-1">{{ notebook.description|truncatewords:24 }}</div>
+                                    <div class="mt-2">
+                                        {% for tag in notebook.tags.all %}
+                                            <span class="badge bg-secondary me-1">{{ tag.name }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <div class="text-muted small text-nowrap">{{ notebook.updated_at|date:"Y-m-d" }}</div>
+                            </div>
+                        </a>
+                    {% empty %}
+                        <div class="list-group-item py-4 text-muted">{{ UI_TEXT.profile_no_notebooks }}</div>
+                    {% endfor %}
                 </div>
             </div>
 
-            <!-- Favorite Tags -->
-            {% if favorite_tags %}
-                <div class="card shadow-sm">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-tags"></i> Favorite Tags</h5>
-                    </div>
+            {% if subject_tags %}
+                <div class="card info-card shadow-sm">
+                    <div class="card-header"><h5 class="mb-0"><i class="bi bi-tags"></i> {{ UI_TEXT.profile_subject_focus }}</h5></div>
                     <div class="card-body">
-                        <div class="d-flex flex-wrap gap-2">
-                            {% for tag in favorite_tags %}
-                                <span class="badge bg-secondary" style="font-size: 0.9rem; padding: 0.5rem 1rem;">
-                                    {{ tag.name }}
-                                </span>
-                            {% endfor %}
-                        </div>
+                        {% for tag in subject_tags %}
+                            <span class="badge bg-secondary me-1 mb-1">{{ tag.name }}</span>
+                        {% endfor %}
                     </div>
                 </div>
-            {% else %}
-                {% if is_own_profile %}
-                    <div class="card shadow-sm">
-                        <div class="card-header">
-                            <h5 class="mb-0"><i class="bi bi-tags"></i> Favorite Tags</h5>
-                        </div>
-                        <div class="card-body">
-                            <p class="text-muted mb-0">
-                                <i>No favorite tags selected yet. Add some in your profile settings!</i>
-                            </p>
-                        </div>
-                    </div>
-                {% endif %}
             {% endif %}
         </div>
     </div>

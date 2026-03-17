@@ -12,9 +12,11 @@ urlpatterns = [
     path('register/microsoft/complete/', views.microsoft_complete, name='microsoft_complete'),
     path('logout/', views.logout_view, name='logout'),
     path('language/', views.set_language, name='set_language'),
-    path('profile/', views.profile_view, name='profile'),
+    path('me/', views.profile_view, name='profile'),
+    path('profile/', views.profile_view, name='profile_legacy'),
     path('profile/edit/', views.profile_edit, name='profile_edit'),
-    path('profile/<str:username>/', views.profile_view, name='profile_user'),
+    path('users/<str:username>/', views.user_detail, name='user_detail'),
+    path('profile/<str:username>/', views.user_detail, name='profile_user'),
     path('api/update-favorite-tags/', views.update_favorite_tags, name='update_favorite_tags'),
     path('api/send-verification-code/', views.send_verification_code, name='send_verification_code'),
 ]

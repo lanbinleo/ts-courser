@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import CreatorApplication, User
-from courses.models import Course, Episode, NoteDraft, Section, Tag
+from courses.models import Course, Episode, NoteDraft, Section, SystemConfiguration, Tag
 from notifications.models import Notification, NotificationBroadcast
 
 
@@ -68,6 +68,49 @@ class CreatorCenterTests(TestCase):
         self.assertContains(response, '审核队列')
         self.assertContains(response, '用户管理')
         self.assertContains(response, '站内信')
+
+    def test_configuration_update_persists_auth_entry_flags(self):
+        self.client.force_login(self.admin)
+        config = SystemConfiguration.get_solo()
+
+        response = self.client.post(
+            reverse('creator:configuration_update'),
+            {
+                'creator_applications_open': 'on',
+                'uploads_enabled': 'on',
+                'review_required_for_untrusted': 'on',
+                'max_markdown_length': str(config.max_markdown_length),
+                'max_image_upload_mb': str(config.max_image_upload_mb),
+                'upload_rate_limit_per_minute': str(config.upload_rate_limit_per_minute),
+                'write_rate_limit_per_minute': str(config.write_rate_limit_per_minute),
+                'verification_rate_limit_per_hour': str(config.verification_rate_limit_per_hour),
+                'verification_code_ttl_minutes': str(config.verification_code_ttl_minutes),
+                'presence_window_minutes': str(config.presence_window_minutes),
+                'auth_mode': 'outlook_email_code',
+                'allow_email_code_registration': 'on',
+                'allow_microsoft_oauth_login': 'on',
+                'allowed_email_domains': 'school.edu',
+                'outlook_smtp_host': config.outlook_smtp_host,
+                'outlook_smtp_port': str(config.outlook_smtp_port),
+                'outlook_smtp_username': '',
+                'outlook_smtp_password': '',
+                'outlook_from_email': '',
+                'outlook_from_name': '',
+                'microsoft_tenant_id': '',
+                'microsoft_client_id': '',
+                'microsoft_client_secret': '',
+                'microsoft_redirect_uri': '',
+                'microsoft_scope': config.microsoft_scope,
+            },
+        )
+
+        self.assertRedirects(response, f"{reverse('creator:admin_dashboard')}?tab=configuration")
+        config.refresh_from_db()
+        self.assertEqual(config.auth_mode, 'outlook_email_code')
+        self.assertTrue(config.allow_email_code_registration)
+        self.assertFalse(config.allow_password_login)
+        self.assertTrue(config.allow_microsoft_oauth_login)
+        self.assertEqual(config.allowed_email_domains, 'school.edu')
 
     def test_creator_application_submission_sets_pending_status_and_notifies_admin(self):
         self.client.force_login(self.reader)

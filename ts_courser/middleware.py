@@ -10,7 +10,10 @@ class UILanguageMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        selected = request.GET.get('lang') or request.session.get('ui_language') or DEFAULT_UI_LANGUAGE
+        user_language = None
+        if getattr(request, 'user', None) and request.user.is_authenticated:
+            user_language = getattr(request.user, 'preferred_language', None)
+        selected = request.GET.get('lang') or request.session.get('ui_language') or user_language or DEFAULT_UI_LANGUAGE
         if selected not in UI_TRANSLATIONS:
             selected = DEFAULT_UI_LANGUAGE
         request.ui_language = selected

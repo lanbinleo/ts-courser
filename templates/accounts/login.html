@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Login - TS Notes{% endblock %}
+{% block title %}{{ UI_TEXT.login_title }}{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -9,45 +9,43 @@
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="card-title text-center mb-4">
-                        <i class="bi bi-box-arrow-in-right"></i> 登录 TS Notes
+                        <i class="bi bi-box-arrow-in-right"></i> {{ UI_TEXT.nav_login }}
                     </h2>
 
-                    {% if auth_mode == 'microsoft_oauth' %}
-                        <div class="alert alert-info">
-                            当前已启用 Microsoft 365 组织登录。{% if allowed_domains %}仅允许以下域名：{{ allowed_domains|join:', ' }}。{% endif %}
-                        </div>
-                        <div class="d-grid gap-3">
-                            <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
-                                <i class="bi bi-microsoft"></i> 使用 Microsoft 365 登录
-                            </a>
-                            <p class="text-muted small mb-0">首次登录后，系统会确认你的学校邮箱身份，并引导你创建站内密码。</p>
-                        </div>
-                    {% else %}
+                    {% if allow_password_login %}
                         <form method="post">
                             {% csrf_token %}
-
                             <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
+                                <label for="username" class="form-label">{{ UI_TEXT.username_label }}</label>
                                 <input type="text" class="form-control" id="username" name="username" required autofocus>
                             </div>
-
                             <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
+                                <label for="password" class="form-label">{{ UI_TEXT.password_label }}</label>
                                 <input type="password" class="form-control" id="password" name="password" required>
                             </div>
-
                             <div class="d-grid">
                                 <button type="submit" class="btn btn-primary btn-lg">
-                                    <i class="bi bi-box-arrow-in-right"></i> Login
+                                    <i class="bi bi-box-arrow-in-right"></i> {{ UI_TEXT.nav_login }}
                                 </button>
                             </div>
                         </form>
+                    {% else %}
+                        <div class="alert alert-warning mb-4">{{ UI_TEXT.login_password_unavailable }}</div>
+                    {% endif %}
+
+                    {% if allow_microsoft_oauth_login %}
+                        <div class="{% if allow_password_login %}my-4{% else %}mb-4{% endif %} text-center text-muted small">{{ UI_TEXT.microsoft_365_label }}</div>
+                        <div class="d-grid">
+                            <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-outline-primary btn-lg">
+                                <i class="bi bi-microsoft"></i> {{ UI_TEXT.login_with_microsoft }}
+                            </a>
+                        </div>
                     {% endif %}
 
                     <hr class="my-4">
 
                     <p class="text-center mb-0">
-                        Don't have an account? <a href="{% url 'accounts:register' %}">Register here</a>
+                        {{ UI_TEXT.nav_register }}? <a href="{% url 'accounts:register' %}">{{ UI_TEXT.nav_register }}</a>
                     </p>
                 </div>
             </div>

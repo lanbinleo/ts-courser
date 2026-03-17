@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from ts_courser.i18n import translate
+
 from .models import Notification, NotificationBroadcast, NotificationTemplate
 
 
@@ -45,6 +47,18 @@ def send_notification(*, user, key=None, template=None, context=None, category=N
         category=final_category,
         title=final_title or '',
         body=final_body or '',
+        context=payload,
+    )
+
+
+def send_localized_notification(*, user, title_key, body_key, context=None, category='system'):
+    payload = context or {}
+    language = getattr(user, 'preferred_language', 'zh-hans') or 'zh-hans'
+    return send_notification(
+        user=user,
+        category=category,
+        title=translate(language, title_key, **payload),
+        body=translate(language, body_key, **payload),
         context=payload,
     )
 

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Complete Microsoft 365 Registration{% endblock %}
+{% block title %}{{ UI_TEXT.oauth_complete_title }}{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -9,39 +9,44 @@
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="card-title text-center mb-4">
-                        <i class="bi bi-shield-check"></i> 完成账号创建
+                        <i class="bi bi-shield-check"></i> {{ UI_TEXT.oauth_complete_title }}
                     </h2>
 
                     <div class="alert alert-info">
-                        已验证 Microsoft 365 组织邮箱：<strong>{{ oauth_email }}</strong>
+                        {{ oauth_verified_email_notice }}
                     </div>
 
                     <form method="post">
                         {% csrf_token %}
 
                         <div class="mb-3">
-                            <label for="username" class="form-label">Username</label>
+                            <label for="username" class="form-label">{{ UI_TEXT.username_label }}</label>
                             <input type="text" class="form-control" id="username" name="username" value="{% if existing_user %}{{ existing_user.username }}{% endif %}" required autofocus>
                         </div>
 
                         <div class="mb-3">
-                            <label for="password" class="form-label">Password</label>
+                            <label for="display_name" class="form-label">{{ UI_TEXT.display_name_label }}</label>
+                            <input type="text" class="form-control" id="display_name" name="display_name" value="{{ display_name_value }}" maxlength="100">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">{{ UI_TEXT.password_label }}</label>
                             <input type="password" class="form-control" id="password" name="password" required>
                         </div>
 
                         <div class="mb-3">
-                            <label for="password_confirm" class="form-label">Confirm Password</label>
+                            <label for="password_confirm" class="form-label">{{ UI_TEXT.confirm_password_label }}</label>
                             <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
                         </div>
 
                         <div class="mb-3">
-                            <label for="display_name_preview" class="form-label">Microsoft Display Name</label>
+                            <label for="display_name_preview" class="form-label">{{ UI_TEXT.oauth_display_name_preview }}</label>
                             <input type="text" class="form-control" id="display_name_preview" value="{{ oauth_display_name }}" disabled>
                         </div>
 
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="bi bi-person-check"></i> 创建账号并登录
+                                <i class="bi bi-person-check"></i> {{ UI_TEXT.oauth_complete_submit }}
                             </button>
                         </div>
                     </form>

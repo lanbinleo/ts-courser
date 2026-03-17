@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Register - TS Notes{% endblock %}
+{% block title %}{{ UI_TEXT.register_title }}{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -9,82 +9,105 @@
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="card-title text-center mb-4">
-                        <i class="bi bi-person-plus"></i> 注册
+                        <i class="bi bi-person-plus"></i> {{ UI_TEXT.nav_register }}
                     </h2>
 
                     {% if auth_mode == 'microsoft_oauth' %}
-                        <div class="alert alert-info mb-4">
-                            当前注册模式为 Microsoft 365 OAuth。{% if allowed_domains %}只允许 {{ allowed_domains|join:', ' }} 组织邮箱注册。{% endif %}
-                        </div>
-                        <div class="d-grid gap-3">
-                            <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
-                                <i class="bi bi-microsoft"></i> 使用 Microsoft 365 开始注册
-                            </a>
-                            <p class="text-muted small mb-0">完成 Microsoft 身份验证后，系统会进入用户名和密码创建环节。</p>
-                        </div>
-                    {% else %}
+                        {% if allow_microsoft_oauth_login %}
+                            <div class="alert alert-info mb-4">
+                                {{ oauth_register_only_notice }}
+                            </div>
+                            <div class="d-grid gap-3">
+                                <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-microsoft"></i> {{ UI_TEXT.register_with_microsoft }}
+                                </a>
+                                <p class="text-muted small mb-0">{{ UI_TEXT.oauth_register_intro }}</p>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-warning mb-4">{{ UI_TEXT.oauth_register_unavailable }}</div>
+                        {% endif %}
+                    {% elif allow_email_code_registration %}
                         <form method="post" id="registerForm">
                             {% csrf_token %}
 
                             <div class="mb-3">
-                                <label for="username" class="form-label">Username</label>
+                                <label for="username" class="form-label">{{ UI_TEXT.username_label }}</label>
                                 <input type="text" class="form-control" id="username" name="username" required autofocus>
                             </div>
 
                             <div class="mb-3">
-                                <label for="password" class="form-label">Password</label>
+                                <label for="display_name" class="form-label">{{ UI_TEXT.display_name_label }}</label>
+                                <input type="text" class="form-control" id="display_name" name="display_name" maxlength="100">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password" class="form-label">{{ UI_TEXT.password_label }}</label>
                                 <input type="password" class="form-control" id="password" name="password" required>
                             </div>
 
                             <div class="mb-3">
-                                <label for="password_confirm" class="form-label">Confirm Password</label>
+                                <label for="password_confirm" class="form-label">{{ UI_TEXT.confirm_password_label }}</label>
                                 <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
                             </div>
 
                             <div class="mb-3">
-                                <label for="email" class="form-label">Email</label>
+                                <label for="email" class="form-label">{{ UI_TEXT.email_label }}</label>
                                 <input type="email" class="form-control" id="email" name="email" required>
                                 {% if allowed_domains %}
-                                    <small class="text-muted">允许域名：{{ allowed_domains|join:', ' }}</small>
+                                    <small class="text-muted">{{ allowed_domains_text }}</small>
                                 {% endif %}
                             </div>
 
                             <div class="alert alert-info mb-4">
                                 {% if auth_mode == 'mock_email_code' %}
-                                    当前为模拟验证码模式，验证码会在开发环境中生成。
+                                    {{ UI_TEXT.email_verification_channel_mock }}
                                 {% else %}
-                                    当前为 Outlook 邮箱验证码模式，系统会把验证码发送到你的 Microsoft 365 邮箱。
+                                    {{ UI_TEXT.email_verification_channel_outlook }}
                                 {% endif %}
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label">Email Verification</label>
+                                <label class="form-label">{{ UI_TEXT.email_verification_label }}</label>
                                 <div class="d-grid mb-2">
                                     <button type="button" class="btn btn-outline-primary" id="sendCodeBtn">
-                                        <i class="bi bi-envelope"></i> Send Verification Code
+                                        <i class="bi bi-envelope"></i> {{ UI_TEXT.send_verification_code }}
                                     </button>
                                 </div>
                                 <small id="codeStatus" class="text-muted"></small>
                             </div>
 
                             <div class="mb-3 d-none" id="codeInputDiv">
-                                <label for="verification_code" class="form-label">Verification Code</label>
-                                <input type="text" class="form-control" id="verification_code" name="verification_code" maxlength="6" pattern="\d{6}" placeholder="Enter 6-digit code">
-                                <small class="text-muted">Code expires in {{ SYSTEM_CONFIG.verification_code_ttl_minutes }} minutes</small>
+                                <label for="verification_code" class="form-label">{{ UI_TEXT.verification_code_label }}</label>
+                                <input type="text" class="form-control" id="verification_code" name="verification_code" maxlength="6" pattern="\d{6}" placeholder="123456">
+                                <small class="text-muted">{{ verification_code_hint }}</small>
                             </div>
 
-                            <div class="d-grid">
+                            <div class="d-grid gap-3">
                                 <button type="submit" class="btn btn-primary btn-lg" id="registerBtn" disabled>
-                                    <i class="bi bi-person-plus"></i> Register
+                                    <i class="bi bi-person-plus"></i> {{ UI_TEXT.nav_register }}
                                 </button>
+                                {% if allow_microsoft_oauth_login %}
+                                    <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-outline-primary">
+                                        <i class="bi bi-microsoft"></i> {{ UI_TEXT.register_with_microsoft }}
+                                    </a>
+                                {% endif %}
                             </div>
                         </form>
+                    {% else %}
+                        <div class="alert alert-warning mb-4">{{ UI_TEXT.email_registration_unavailable }}</div>
+                        {% if allow_microsoft_oauth_login %}
+                            <div class="d-grid">
+                                <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-microsoft"></i> {{ UI_TEXT.register_with_microsoft }}
+                                </a>
+                            </div>
+                        {% endif %}
                     {% endif %}
 
                     <hr class="my-4">
 
                     <p class="text-center mb-0">
-                        Already have an account? <a href="{% url 'accounts:login' %}">Login here</a>
+                        {{ UI_TEXT.nav_login }}? <a href="{% url 'accounts:login' %}">{{ UI_TEXT.nav_login }}</a>
                     </p>
                 </div>
             </div>
@@ -94,7 +117,7 @@
 {% endblock %}
 
 {% block extra_js %}
-{% if auth_mode != 'microsoft_oauth' %}
+{% if auth_mode != 'microsoft_oauth' and allow_email_code_registration %}
 <script>
     const usernameInput = document.getElementById('username');
     const passwordInput = document.getElementById('password');
@@ -111,69 +134,61 @@
 
     sendCodeBtn.addEventListener('click', async function() {
         if (!usernameInput.value.trim()) {
-            alert('Please enter username');
+            alert('{{ UI_TEXT.prompt_enter_username|escapejs }}');
             usernameInput.focus();
             return;
         }
-
         if (!passwordInput.value) {
-            alert('Please enter password');
+            alert('{{ UI_TEXT.prompt_enter_password|escapejs }}');
             passwordInput.focus();
             return;
         }
-
         if (!passwordConfirmInput.value) {
-            alert('Please confirm password');
+            alert('{{ UI_TEXT.prompt_confirm_password|escapejs }}');
             passwordConfirmInput.focus();
             return;
         }
-
         if (passwordInput.value !== passwordConfirmInput.value) {
-            alert('Passwords do not match');
+            alert('{{ UI_TEXT.prompt_password_mismatch|escapejs }}');
             passwordConfirmInput.focus();
             return;
         }
-
         const email = emailInput.value.trim();
         if (!email) {
-            alert('Please enter your email');
+            alert('{{ UI_TEXT.prompt_enter_email|escapejs }}');
             emailInput.focus();
             return;
         }
 
         sendCodeBtn.disabled = true;
-        sendCodeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+        sendCodeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>{{ UI_TEXT.sending_short|escapejs }}';
 
         try {
             const formData = new FormData();
             formData.append('email', email);
-
             const response = await fetch('{% url "accounts:send_verification_code" %}', {
                 method: 'POST',
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                },
+                headers: {'X-CSRFToken': '{{ csrf_token }}'},
                 body: formData
             });
-
             const data = await response.json();
             if (data.success) {
                 codeInputDiv.classList.remove('d-none');
                 verificationCodeInput.focus();
                 codeStatus.textContent = data.message;
                 codeStatus.className = 'text-success';
-                sendCodeBtn.innerHTML = '<i class="bi bi-check-circle"></i> Code Sent';
+                sendCodeBtn.innerHTML = '<i class="bi bi-check-circle"></i> {{ UI_TEXT.code_sent_short|escapejs }}';
                 codeSent = true;
             } else {
-                alert('Error: ' + data.error);
+                alert('{{ UI_TEXT.error_prefix|escapejs }}' + data.error);
                 sendCodeBtn.disabled = false;
-                sendCodeBtn.innerHTML = '<i class="bi bi-envelope"></i> Send Verification Code';
+                sendCodeBtn.innerHTML = '<i class="bi bi-envelope"></i> {{ UI_TEXT.send_verification_code|escapejs }}';
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('Failed to send verification code');
+            alert('{{ UI_TEXT.verification_send_failed|escapejs }}');
             sendCodeBtn.disabled = false;
-            sendCodeBtn.innerHTML = '<i class="bi bi-envelope"></i> Send Verification Code';
+            sendCodeBtn.innerHTML = '<i class="bi bi-envelope"></i> {{ UI_TEXT.send_verification_code|escapejs }}';
         }
     });
 
@@ -184,7 +199,7 @@
     registerForm.addEventListener('submit', function(e) {
         if (!codeSent || verificationCodeInput.value.length !== 6) {
             e.preventDefault();
-            alert('Please send and enter the verification code first');
+            alert('{{ UI_TEXT.verification_required_prompt|escapejs }}');
             return false;
         }
     });

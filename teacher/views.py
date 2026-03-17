@@ -475,6 +475,9 @@ def configuration_update(request):
     auth_mode = request.POST.get("auth_mode", config.auth_mode)
     if auth_mode in {choice for choice, _ in SystemConfiguration.AUTH_MODE_CHOICES}:
         config.auth_mode = auth_mode
+    config.allow_email_code_registration = request.POST.get("allow_email_code_registration") == "on"
+    config.allow_password_login = request.POST.get("allow_password_login") == "on"
+    config.allow_microsoft_oauth_login = request.POST.get("allow_microsoft_oauth_login") == "on"
     config.allowed_email_domains = request.POST.get("allowed_email_domains", "").strip()
     config.outlook_smtp_host = request.POST.get("outlook_smtp_host", config.outlook_smtp_host).strip() or config.outlook_smtp_host
     config.outlook_smtp_port = max(1, int(request.POST.get("outlook_smtp_port", config.outlook_smtp_port)))
@@ -937,6 +940,7 @@ def draft_image_upload(request):
         success_files[uploaded_file.name] = f"{settings.MEDIA_URL}{saved_path}"
 
     return JsonResponse({"code": 0, "data": {"succMap": success_files}})
+
 
 
 

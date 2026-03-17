@@ -66,6 +66,9 @@ class NotebookAccessTests(TestCase):
         self.assertContains(response, 'Published Notebook')
         self.assertNotContains(response, 'Private Draft Notebook')
         self.assertContains(response, 'Exam Week')
+        self.assertContains(response, reverse('accounts:user_detail', args=[self.owner.username]))
+        self.assertContains(response, 'bi-journal-bookmark-fill')
+        self.assertContains(response, '当前在线')
 
     def test_library_respects_lightweight_i18n_choice(self):
         session = self.client.session
@@ -84,6 +87,9 @@ class NotebookAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Private Draft Notebook')
+        self.assertContains(response, reverse('accounts:user_detail', args=[self.owner.username]))
+        self.assertContains(response, 'summary-shell')
+        self.assertNotContains(response, 'card bg-light')
 
     def test_non_owner_cannot_view_draft_notebook_overview(self):
         self.client.force_login(self.viewer)
