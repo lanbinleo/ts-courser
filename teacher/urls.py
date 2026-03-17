@@ -1,4 +1,5 @@
 from django.urls import path
+
 from . import views
 
 app_name = 'creator'
@@ -12,6 +13,8 @@ urlpatterns = [
     path('admin/notebooks/<int:course_id>/review/', views.notebook_review_action, name='notebook_review_action'),
     path('admin/drafts/<int:draft_id>/review/', views.note_review_action, name='note_review_action'),
     path('admin/configuration/', views.configuration_update, name='configuration_update'),
+    path('admin/notifications/broadcast/', views.notification_broadcast_create, name='notification_broadcast_create'),
+    path('admin/notifications/templates/<int:template_id>/', views.notification_template_update, name='notification_template_update'),
     path('notebooks/create/', views.course_create, name='notebook_create'),
     path('notebooks/<int:course_id>/edit/', views.course_edit, name='notebook_edit'),
     path('sections/create/', views.section_create, name='section_create'),

@@ -9,28 +9,40 @@
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="card-title text-center mb-4">
-                        <i class="bi bi-box-arrow-in-right"></i> Log In to TS Notes
+                        <i class="bi bi-box-arrow-in-right"></i> 登录 TS Notes
                     </h2>
 
-                    <form method="post">
-                        {% csrf_token %}
-
-                        <div class="mb-3">
-                            <label for="username" class="form-label">Username</label>
-                            <input type="text" class="form-control" id="username" name="username" required autofocus>
+                    {% if auth_mode == 'microsoft_oauth' %}
+                        <div class="alert alert-info">
+                            当前已启用 Microsoft 365 组织登录。{% if allowed_domains %}仅允许以下域名：{{ allowed_domains|join:', ' }}。{% endif %}
                         </div>
-
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Password</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
+                        <div class="d-grid gap-3">
+                            <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
+                                <i class="bi bi-microsoft"></i> 使用 Microsoft 365 登录
+                            </a>
+                            <p class="text-muted small mb-0">首次登录后，系统会确认你的学校邮箱身份，并引导你创建站内密码。</p>
                         </div>
+                    {% else %}
+                        <form method="post">
+                            {% csrf_token %}
 
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="bi bi-box-arrow-in-right"></i> Login
-                            </button>
-                        </div>
-                    </form>
+                            <div class="mb-3">
+                                <label for="username" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="username" name="username" required autofocus>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="bi bi-box-arrow-in-right"></i> Login
+                                </button>
+                            </div>
+                        </form>
+                    {% endif %}
 
                     <hr class="my-4">
 

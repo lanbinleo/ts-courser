@@ -17,6 +17,8 @@ from django.utils import timezone
 
 from accounts.models import CreatorApplication, User
 from courses.models import Course, Episode, NoteDraft, Section, SystemConfiguration, Tag
+from notifications.models import NotificationBroadcast, NotificationTemplate
+from notifications.services import build_union_recipient_queryset, create_broadcast, ensure_notification_templates, notify_admins, send_notification
 from ts_courser.security import RateLimitExceeded, enforce_rate_limit, get_system_configuration
 
 
@@ -47,6 +49,35 @@ def staff_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+def admin_dashboard_redirect(tab):
+    return redirect(f"{reverse('creator:admin_dashboard')}?tab={tab}")
+
+
+def parse_text_terms(raw_value):
+    normalized = (raw_value or '').replace(',', '\n').replace('\r', '\n')
+    return [term.strip() for term in normalized.split('\n') if term.strip()]
+
+
+def parse_optional_int(value):
+    try:
+        return int(value) if value not in (None, '') else None
+    except (TypeError, ValueError):
+        return None
+
+
+def build_broadcast_filters(request):
+    return {
+        'id_from': parse_optional_int(request.POST.get('id_from')),
+        'id_to': parse_optional_int(request.POST.get('id_to')),
+        'email_contains': parse_text_terms(request.POST.get('email_contains', '')),
+        'email_regex': request.POST.get('email_regex', '').strip(),
+        'roles': request.POST.getlist('roles'),
+        'creator_statuses': request.POST.getlist('creator_statuses'),
+        'moderation_statuses': request.POST.getlist('moderation_statuses'),
+        'favorite_tag_ids': request.POST.getlist('favorite_tag_ids'),
+    }
 
 
 def enforce_writer_limit(user):
@@ -265,6 +296,7 @@ def creator_application_submit(request):
     )
     request.user.creator_access_status = "pending"
     request.user.save(update_fields=["creator_access_status"])
+    notify_admins(key="creator_application_submitted", context={"username": request.user.username})
     messages.success(request, "Your creator application has been submitted.")
     return redirect("creator:dashboard")
 
@@ -272,14 +304,21 @@ def creator_application_submit(request):
 @staff_required
 def admin_dashboard(request):
     config = SystemConfiguration.get_solo()
+    ensure_notification_templates()
+    active_tab = request.GET.get("tab", "configuration")
     context = {
         "config": config,
+        "active_tab": active_tab,
         "pending_applications": CreatorApplication.objects.select_related("user").filter(status="pending"),
         "pending_courses": Course.objects.select_related("creator").filter(is_published=True, review_status="pending"),
         "pending_drafts": NoteDraft.objects.select_related("episode__section__course", "episode__section__course__creator").filter(
             review_status="pending"
         ),
         "managed_users": User.objects.order_by("username"),
+        "notification_templates": NotificationTemplate.objects.order_by("category", "key"),
+        "recent_broadcasts": NotificationBroadcast.objects.select_related("created_by").order_by("-created_at")[:10],
+        "favorite_tags": Tag.objects.order_by("category", "name"),
+        "auth_mode_choices": SystemConfiguration.AUTH_MODE_CHOICES,
     }
     return render(request, "teacher/admin_dashboard.html", context)
 
@@ -287,7 +326,7 @@ def admin_dashboard(request):
 @staff_required
 def creator_application_review(request, application_id):
     if request.method != "POST":
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
     application = get_object_or_404(CreatorApplication.objects.select_related("user"), id=application_id)
     action = request.POST.get("action")
@@ -296,7 +335,7 @@ def creator_application_review(request, application_id):
 
     if action not in {"approve", "reject"}:
         messages.error(request, "Unknown review action.")
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
     application.status = "approved" if action == "approve" else "rejected"
     application.review_note = review_note
@@ -306,14 +345,19 @@ def creator_application_review(request, application_id):
 
     application.user.creator_access_status = "approved" if action == "approve" else "rejected"
     application.user.save(update_fields=["creator_access_status"])
+    send_notification(
+        user=application.user,
+        key=f"creator_application_{'approved' if action == 'approve' else 'rejected'}",
+        context={"review_note": review_note},
+    )
     messages.success(request, "Creator application updated.")
-    return redirect("creator:admin_dashboard")
+    return admin_dashboard_redirect("reviews")
 
 
 @staff_required
 def user_moderation_update(request, user_id):
     if request.method != "POST":
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("users")
 
     managed_user = get_object_or_404(User, id=user_id)
     managed_user.creator_access_status = request.POST.get("creator_access_status", managed_user.creator_access_status)
@@ -329,13 +373,13 @@ def user_moderation_update(request, user_id):
         ]
     )
     messages.success(request, f"Updated moderation settings for {managed_user.username}.")
-    return redirect("creator:admin_dashboard")
+    return admin_dashboard_redirect("users")
 
 
 @staff_required
 def notebook_review_action(request, course_id):
     if request.method != "POST":
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
     course = get_object_or_404(Course, id=course_id)
     action = request.POST.get("action")
@@ -349,20 +393,25 @@ def notebook_review_action(request, course_id):
         course.is_published = True
     else:
         messages.error(request, "Unknown notebook review action.")
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
     course.review_note = review_note
     course.reviewed_at = now
     course.save()
+    send_notification(
+        user=course.creator,
+        key=f"notebook_review_{'approved' if action == 'approve' else 'rejected'}",
+        context={"course_title": course.title, "review_note": review_note},
+    )
     messages.success(request, f'Notebook "{course.title}" review updated.')
-    return redirect("creator:admin_dashboard")
+    return admin_dashboard_redirect("reviews")
 
 
 @staff_required
 @transaction.atomic
 def note_review_action(request, draft_id):
     if request.method != "POST":
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
     draft = get_object_or_404(
         NoteDraft.objects.select_related("episode__section__course", "episode__section__course__creator"),
@@ -386,16 +435,21 @@ def note_review_action(request, draft_id):
             episode.save(update_fields=["review_status", "review_note", "reviewed_at", "updated_at"])
     else:
         messages.error(request, "Unknown note review action.")
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("reviews")
 
+    send_notification(
+        user=episode.section.course.creator,
+        key=f"note_review_{'approved' if action == 'approve' else 'rejected'}",
+        context={"note_title": episode.title, "review_note": review_note},
+    )
     messages.success(request, f'Updated review state for "{episode.title}".')
-    return redirect("creator:admin_dashboard")
+    return admin_dashboard_redirect("reviews")
 
 
 @staff_required
 def configuration_update(request):
     if request.method != "POST":
-        return redirect("creator:admin_dashboard")
+        return admin_dashboard_redirect("configuration")
 
     config = SystemConfiguration.get_solo()
     config.creator_applications_open = request.POST.get("creator_applications_open") == "on"
@@ -412,9 +466,77 @@ def configuration_update(request):
     config.verification_rate_limit_per_hour = max(
         1, int(request.POST.get("verification_rate_limit_per_hour", config.verification_rate_limit_per_hour))
     )
+    config.verification_code_ttl_minutes = max(
+        1, int(request.POST.get("verification_code_ttl_minutes", config.verification_code_ttl_minutes))
+    )
+    config.presence_window_minutes = max(
+        1, int(request.POST.get("presence_window_minutes", config.presence_window_minutes))
+    )
+    auth_mode = request.POST.get("auth_mode", config.auth_mode)
+    if auth_mode in {choice for choice, _ in SystemConfiguration.AUTH_MODE_CHOICES}:
+        config.auth_mode = auth_mode
+    config.allowed_email_domains = request.POST.get("allowed_email_domains", "").strip()
+    config.outlook_smtp_host = request.POST.get("outlook_smtp_host", config.outlook_smtp_host).strip() or config.outlook_smtp_host
+    config.outlook_smtp_port = max(1, int(request.POST.get("outlook_smtp_port", config.outlook_smtp_port)))
+    config.outlook_smtp_username = request.POST.get("outlook_smtp_username", "").strip()
+    config.outlook_smtp_password = request.POST.get("outlook_smtp_password", "").strip()
+    config.outlook_smtp_use_tls = request.POST.get("outlook_smtp_use_tls") == "on"
+    config.outlook_from_email = request.POST.get("outlook_from_email", "").strip()
+    config.outlook_from_name = request.POST.get("outlook_from_name", "").strip()
+    config.microsoft_tenant_id = request.POST.get("microsoft_tenant_id", "").strip()
+    config.microsoft_client_id = request.POST.get("microsoft_client_id", "").strip()
+    config.microsoft_client_secret = request.POST.get("microsoft_client_secret", "").strip()
+    config.microsoft_redirect_uri = request.POST.get("microsoft_redirect_uri", "").strip()
+    config.microsoft_scope = request.POST.get("microsoft_scope", config.microsoft_scope).strip() or config.microsoft_scope
     config.save()
     messages.success(request, "System configuration updated.")
-    return redirect("creator:admin_dashboard")
+    return admin_dashboard_redirect("configuration")
+
+
+@staff_required
+def notification_template_update(request, template_id):
+    if request.method != "POST":
+        return admin_dashboard_redirect("notifications")
+
+    ensure_notification_templates()
+    template = get_object_or_404(NotificationTemplate, id=template_id)
+    template.name = request.POST.get("name", template.name).strip() or template.name
+    template.description = request.POST.get("description", template.description).strip()
+    template.title_template = request.POST.get("title_template", template.title_template).strip() or template.title_template
+    template.body_template = request.POST.get("body_template", template.body_template).strip() or template.body_template
+    template.is_active = request.POST.get("is_active") == "on"
+    template.save()
+    messages.success(request, f'Template "{template.name}" updated.')
+    return admin_dashboard_redirect("notifications")
+
+
+@staff_required
+def notification_broadcast_create(request):
+    if request.method != "POST":
+        return admin_dashboard_redirect("notifications")
+
+    filters = build_broadcast_filters(request)
+    recipients = build_union_recipient_queryset(filters)
+    title = request.POST.get("title", "").strip()
+    body = request.POST.get("body", "").strip()
+
+    if not title or not body:
+        messages.error(request, "Broadcast title and body are required.")
+        return admin_dashboard_redirect("notifications")
+
+    if not recipients.exists():
+        messages.error(request, "No users matched the selected broadcast filters.")
+        return admin_dashboard_redirect("notifications")
+
+    broadcast = create_broadcast(
+        created_by=request.user,
+        users=recipients,
+        title=title,
+        body=body,
+        filters=filters,
+    )
+    messages.success(request, f'Broadcast sent to {broadcast.recipient_count} users.')
+    return admin_dashboard_redirect("notifications")
 
 
 @creator_required
@@ -469,6 +591,8 @@ def course_create(request):
 
         if publish_requested:
             queue_course_note_reviews(course, user=request.user, config=config)
+            if course.review_status == "pending":
+                notify_admins(key="notebook_review_requested", context={"course_title": course.title})
 
         if course.review_status == "pending":
             messages.success(request, f'Notebook "{course.title}" has been saved and publication was requested.')
@@ -529,6 +653,8 @@ def course_edit(request, course_id):
         course.tags.set(Tag.objects.filter(id__in=tag_ids))
         if publish_requested:
             queue_course_note_reviews(course, user=request.user, config=config)
+            if course.review_status == "pending":
+                notify_admins(key="notebook_review_requested", context={"course_title": course.title})
 
         if course.review_status == "pending":
             messages.success(request, "Notebook changes were saved and publication was requested.")
@@ -670,6 +796,7 @@ def episode_edit(request, episode_id):
                     episode.save(update_fields=["submitted_at", "review_status", "review_note", "updated_at"])
                 else:
                     episode.save(update_fields=["submitted_at", "updated_at"])
+                notify_admins(key="note_review_requested", context={"note_title": draft.title})
                 messages.success(request, "Publication was requested for this note.")
             else:
                 apply_draft_to_episode(draft, reviewed_at=timezone.now())
@@ -810,3 +937,16 @@ def draft_image_upload(request):
         success_files[uploaded_file.name] = f"{settings.MEDIA_URL}{saved_path}"
 
     return JsonResponse({"code": 0, "data": {"succMap": success_files}})
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -56,6 +56,17 @@ class User(AbstractUser):
     )
     is_trusted_creator = models.BooleanField(default=False, help_text='Trusted creators can publish without manual review.')
     can_upload_files = models.BooleanField(default=True, help_text='Whether this user can upload files.')
+    auth_source = models.CharField(
+        max_length=16,
+        choices=[
+            ('local', 'Local'),
+            ('microsoft', 'Microsoft 365'),
+        ],
+        default='local',
+        help_text='Primary identity verification source for this account.',
+    )
+    microsoft_account_id = models.CharField(max_length=255, blank=True, help_text='Microsoft Entra object ID.')
+    last_seen_at = models.DateTimeField(null=True, blank=True, help_text='Most recent lightweight activity timestamp.')
 
     def __str__(self):
         return f"{self.username} ({self.role})"

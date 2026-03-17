@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     # Custom apps
     'accounts',
     'courses',
+    'notifications',
     'progress',
     'teacher',
 ]
@@ -53,6 +54,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'ts_courser.middleware.ActiveUserMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -71,6 +73,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.media',
                 'ts_courser.context_processors.version_context',
+                'ts_courser.context_processors.platform_context',
             ],
         },
     },

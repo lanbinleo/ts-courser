@@ -9,60 +9,77 @@
             <div class="card shadow">
                 <div class="card-body p-5">
                     <h2 class="card-title text-center mb-4">
-                        <i class="bi bi-person-plus"></i> Register
+                        <i class="bi bi-person-plus"></i> 注册
                     </h2>
 
-                    <form method="post" id="registerForm">
-                        {% csrf_token %}
-
-                        <div class="mb-3">
-                            <label for="username" class="form-label">Username</label>
-                            <input type="text" class="form-control" id="username" name="username" required autofocus>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Password</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="password_confirm" class="form-label">Confirm Password</label>
-                            <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="email" class="form-label">Email</label>
-                            <input type="email" class="form-control" id="email" name="email" required>
-                        </div>
-
+                    {% if auth_mode == 'microsoft_oauth' %}
                         <div class="alert alert-info mb-4">
-                            One account lets you browse shared notebooks and publish your own notes.
+                            当前注册模式为 Microsoft 365 OAuth。{% if allowed_domains %}只允许 {{ allowed_domains|join:', ' }} 组织邮箱注册。{% endif %}
                         </div>
+                        <div class="d-grid gap-3">
+                            <a href="{% url 'accounts:microsoft_login' %}" class="btn btn-primary btn-lg">
+                                <i class="bi bi-microsoft"></i> 使用 Microsoft 365 开始注册
+                            </a>
+                            <p class="text-muted small mb-0">完成 Microsoft 身份验证后，系统会进入用户名和密码创建环节。</p>
+                        </div>
+                    {% else %}
+                        <form method="post" id="registerForm">
+                            {% csrf_token %}
 
-                        <div class="mb-3">
-                            <label class="form-label">Email Verification</label>
-                            <div class="d-grid mb-2">
-                                <button type="button" class="btn btn-outline-primary" id="sendCodeBtn">
-                                    <i class="bi bi-envelope"></i> Send Verification Code
+                            <div class="mb-3">
+                                <label for="username" class="form-label">Username</label>
+                                <input type="text" class="form-control" id="username" name="username" required autofocus>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="password" name="password" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password_confirm" class="form-label">Confirm Password</label>
+                                <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="email" name="email" required>
+                                {% if allowed_domains %}
+                                    <small class="text-muted">允许域名：{{ allowed_domains|join:', ' }}</small>
+                                {% endif %}
+                            </div>
+
+                            <div class="alert alert-info mb-4">
+                                {% if auth_mode == 'mock_email_code' %}
+                                    当前为模拟验证码模式，验证码会在开发环境中生成。
+                                {% else %}
+                                    当前为 Outlook 邮箱验证码模式，系统会把验证码发送到你的 Microsoft 365 邮箱。
+                                {% endif %}
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Email Verification</label>
+                                <div class="d-grid mb-2">
+                                    <button type="button" class="btn btn-outline-primary" id="sendCodeBtn">
+                                        <i class="bi bi-envelope"></i> Send Verification Code
+                                    </button>
+                                </div>
+                                <small id="codeStatus" class="text-muted"></small>
+                            </div>
+
+                            <div class="mb-3 d-none" id="codeInputDiv">
+                                <label for="verification_code" class="form-label">Verification Code</label>
+                                <input type="text" class="form-control" id="verification_code" name="verification_code" maxlength="6" pattern="\d{6}" placeholder="Enter 6-digit code">
+                                <small class="text-muted">Code expires in {{ SYSTEM_CONFIG.verification_code_ttl_minutes }} minutes</small>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg" id="registerBtn" disabled>
+                                    <i class="bi bi-person-plus"></i> Register
                                 </button>
                             </div>
-                            <small id="codeStatus" class="text-muted"></small>
-                        </div>
-
-                        <div class="mb-3" id="codeInputDiv" style="display: none;">
-                            <label for="verification_code" class="form-label">Verification Code</label>
-                            <input type="text" class="form-control" id="verification_code" name="verification_code"
-                                   maxlength="6" pattern="\d{6}"
-                                   placeholder="Enter 6-digit code">
-                            <small class="text-muted">Code expires in 10 minutes</small>
-                        </div>
-
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary btn-lg" id="registerBtn" disabled>
-                                <i class="bi bi-person-plus"></i> Register
-                            </button>
-                        </div>
-                    </form>
+                        </form>
+                    {% endif %}
 
                     <hr class="my-4">
 
@@ -77,6 +94,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if auth_mode != 'microsoft_oauth' %}
 <script>
     const usernameInput = document.getElementById('username');
     const passwordInput = document.getElementById('password');
@@ -91,9 +109,7 @@
 
     let codeSent = false;
 
-    // Send verification code
     sendCodeBtn.addEventListener('click', async function() {
-        // Validate basic fields first
         if (!usernameInput.value.trim()) {
             alert('Please enter username');
             usernameInput.focus();
@@ -125,7 +141,6 @@
             return;
         }
 
-        // Disable button and show loading
         sendCodeBtn.disabled = true;
         sendCodeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
 
@@ -142,29 +157,13 @@
             });
 
             const data = await response.json();
-
             if (data.success) {
-                // Show verification code input
-                codeInputDiv.style.display = 'block';
+                codeInputDiv.classList.remove('d-none');
                 verificationCodeInput.focus();
-
-                // Update status
                 codeStatus.textContent = data.message;
                 codeStatus.className = 'text-success';
-
-                // Update button
                 sendCodeBtn.innerHTML = '<i class="bi bi-check-circle"></i> Code Sent';
-
                 codeSent = true;
-
-                // Enable verification code input to trigger register button
-                verificationCodeInput.addEventListener('input', function() {
-                    if (this.value.length === 6) {
-                        registerBtn.disabled = false;
-                    } else {
-                        registerBtn.disabled = true;
-                    }
-                });
             } else {
                 alert('Error: ' + data.error);
                 sendCodeBtn.disabled = false;
@@ -178,7 +177,10 @@
         }
     });
 
-    // Form validation before submit
+    verificationCodeInput.addEventListener('input', function() {
+        registerBtn.disabled = this.value.length !== 6;
+    });
+
     registerForm.addEventListener('submit', function(e) {
         if (!codeSent || verificationCodeInput.value.length !== 6) {
             e.preventDefault();
@@ -187,4 +189,5 @@
         }
     });
 </script>
+{% endif %}
 {% endblock %}

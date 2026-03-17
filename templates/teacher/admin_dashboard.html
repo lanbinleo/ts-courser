@@ -4,11 +4,6 @@
 
 {% block extra_css %}
 <style>
-.management-grid {
-    display: grid;
-    gap: 1.25rem;
-}
-
 .management-section {
     border: 1px solid var(--border-color);
 }
@@ -18,8 +13,19 @@
     font-weight: 600;
 }
 
-.review-form textarea {
+.review-form textarea,
+.template-form textarea {
     min-height: 88px;
+}
+
+.nav-tabs .nav-link {
+    color: var(--text-primary);
+}
+
+.nav-tabs .nav-link.active {
+    background-color: var(--bg-secondary);
+    color: var(--primary-color);
+    border-color: var(--border-color) var(--border-color) var(--bg-secondary);
 }
 </style>
 {% endblock %}
@@ -37,9 +43,16 @@
         </div>
     </div>
 
-    <div class="management-grid">
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'configuration' %}active{% endif %}" href="?tab=configuration">认证与配置</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'reviews' %}active{% endif %}" href="?tab=reviews">审核队列</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'users' %}active{% endif %}" href="?tab=users">用户管理</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'notifications' %}active{% endif %}" href="?tab=notifications">站内信</a></li>
+    </ul>
+
+    {% if active_tab == 'configuration' %}
         <div class="card management-section">
-            <div class="card-header">{{ UI_TEXT.system_configuration }}</div>
+            <div class="card-header">系统配置与认证模式</div>
             <div class="card-body">
                 <form method="post" action="{% url 'creator:configuration_update' %}">
                     {% csrf_token %}
@@ -62,116 +75,203 @@
                                 <label class="form-check-label" for="configReviews">{{ UI_TEXT.review_required }}</label>
                             </div>
                         </div>
+
                         <div class="col-md-4">
-                            <label class="form-label" for="maxMarkdownLength">{{ UI_TEXT.max_markdown_length }}</label>
-                            <input class="form-control" type="number" id="maxMarkdownLength" name="max_markdown_length" value="{{ config.max_markdown_length }}">
+                            <label class="form-label">认证模式</label>
+                            <select class="form-select" name="auth_mode">
+                                {% for value, label in auth_mode_choices %}
+                                    <option value="{{ value }}" {% if config.auth_mode == value %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label">允许注册邮箱域名</label>
+                            <input class="form-control" type="text" name="allowed_email_domains" value="{{ config.allowed_email_domains }}" placeholder="school.edu, school.org">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">验证码有效期（分钟）</label>
+                            <input class="form-control" type="number" name="verification_code_ttl_minutes" value="{{ config.verification_code_ttl_minutes }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label" for="maxImageUploadMb">{{ UI_TEXT.max_image_upload_mb }}</label>
-                            <input class="form-control" type="number" id="maxImageUploadMb" name="max_image_upload_mb" value="{{ config.max_image_upload_mb }}">
+                            <label class="form-label">最近在线窗口（分钟）</label>
+                            <input class="form-control" type="number" name="presence_window_minutes" value="{{ config.presence_window_minutes }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label" for="uploadRateLimit">{{ UI_TEXT.upload_rate_limit }}</label>
-                            <input class="form-control" type="number" id="uploadRateLimit" name="upload_rate_limit_per_minute" value="{{ config.upload_rate_limit_per_minute }}">
+                            <label class="form-label">{{ UI_TEXT.verification_rate_limit }}</label>
+                            <input class="form-control" type="number" name="verification_rate_limit_per_hour" value="{{ config.verification_rate_limit_per_hour }}">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">{{ UI_TEXT.max_markdown_length }}</label>
+                            <input class="form-control" type="number" name="max_markdown_length" value="{{ config.max_markdown_length }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">{{ UI_TEXT.max_image_upload_mb }}</label>
+                            <input class="form-control" type="number" name="max_image_upload_mb" value="{{ config.max_image_upload_mb }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">{{ UI_TEXT.upload_rate_limit }}</label>
+                            <input class="form-control" type="number" name="upload_rate_limit_per_minute" value="{{ config.upload_rate_limit_per_minute }}">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="writeRateLimit">{{ UI_TEXT.write_rate_limit }}</label>
-                            <input class="form-control" type="number" id="writeRateLimit" name="write_rate_limit_per_minute" value="{{ config.write_rate_limit_per_minute }}">
+                            <label class="form-label">{{ UI_TEXT.write_rate_limit }}</label>
+                            <input class="form-control" type="number" name="write_rate_limit_per_minute" value="{{ config.write_rate_limit_per_minute }}">
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="verificationRateLimit">{{ UI_TEXT.verification_rate_limit }}</label>
-                            <input class="form-control" type="number" id="verificationRateLimit" name="verification_rate_limit_per_hour" value="{{ config.verification_rate_limit_per_hour }}">
+
+                        <div class="col-12"><hr></div>
+                        <div class="col-12"><h5 class="mb-0">Outlook SMTP</h5></div>
+                        <div class="col-md-4">
+                            <label class="form-label">SMTP Host</label>
+                            <input class="form-control" type="text" name="outlook_smtp_host" value="{{ config.outlook_smtp_host }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Port</label>
+                            <input class="form-control" type="number" name="outlook_smtp_port" value="{{ config.outlook_smtp_port }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Username</label>
+                            <input class="form-control" type="text" name="outlook_smtp_username" value="{{ config.outlook_smtp_username }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Password</label>
+                            <input class="form-control" type="password" name="outlook_smtp_password" value="{{ config.outlook_smtp_password }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">From Email</label>
+                            <input class="form-control" type="email" name="outlook_from_email" value="{{ config.outlook_from_email }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">From Name</label>
+                            <input class="form-control" type="text" name="outlook_from_name" value="{{ config.outlook_from_name }}">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="smtpTls" name="outlook_smtp_use_tls" {% if config.outlook_smtp_use_tls %}checked{% endif %}>
+                                <label class="form-check-label" for="smtpTls">启用 TLS</label>
+                            </div>
+                        </div>
+
+                        <div class="col-12"><hr></div>
+                        <div class="col-12"><h5 class="mb-0">Microsoft 365 OAuth</h5></div>
+                        <div class="col-md-3">
+                            <label class="form-label">Tenant ID</label>
+                            <input class="form-control" type="text" name="microsoft_tenant_id" value="{{ config.microsoft_tenant_id }}" placeholder="organizations or tenant id">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Client ID</label>
+                            <input class="form-control" type="text" name="microsoft_client_id" value="{{ config.microsoft_client_id }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Client Secret</label>
+                            <input class="form-control" type="password" name="microsoft_client_secret" value="{{ config.microsoft_client_secret }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Scope</label>
+                            <input class="form-control" type="text" name="microsoft_scope" value="{{ config.microsoft_scope }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Redirect URI</label>
+                            <input class="form-control" type="url" name="microsoft_redirect_uri" value="{{ config.microsoft_redirect_uri }}" placeholder="https://your-domain/accounts/login/microsoft/callback/">
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary mt-3">{{ UI_TEXT.save_changes }}</button>
                 </form>
             </div>
         </div>
-
-        <div class="card management-section">
-            <div class="card-header">{{ UI_TEXT.pending_creator_applications }}</div>
-            <div class="card-body">
-                {% for application in pending_applications %}
-                    <div class="border rounded p-3 mb-3">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                            <div>
-                                <strong>{{ application.user.get_display_name }}</strong>
-                                <div class="text-muted small">{{ application.user.email }} · {{ application.created_at|date:"Y-m-d H:i" }}</div>
+    {% elif active_tab == 'reviews' %}
+        <div class="row g-4">
+            <div class="col-12">
+                <div class="card management-section">
+                    <div class="card-header">{{ UI_TEXT.pending_creator_applications }}</div>
+                    <div class="card-body">
+                        {% for application in pending_applications %}
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <strong>{{ application.user.get_display_name }}</strong>
+                                        <div class="text-muted small">{{ application.user.email }} · {{ application.created_at|date:"Y-m-d H:i" }}</div>
+                                    </div>
+                                    <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
+                                </div>
+                                <p class="mt-3 mb-3">{{ application.statement|linebreaksbr }}</p>
+                                <form method="post" action="{% url 'creator:application_review' application.id %}" class="review-form">
+                                    {% csrf_token %}
+                                    <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                        <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                                    </div>
+                                </form>
                             </div>
-                            <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
-                        </div>
-                        <p class="mt-3 mb-3">{{ application.statement|linebreaksbr }}</p>
-                        <form method="post" action="{% url 'creator:application_review' application.id %}" class="review-form">
-                            {% csrf_token %}
-                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
-                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
-                            </div>
-                        </form>
+                        {% empty %}
+                            <p class="text-muted mb-0">{{ UI_TEXT.no_pending_creator_applications }}</p>
+                        {% endfor %}
                     </div>
-                {% empty %}
-                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_creator_applications }}</p>
-                {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card management-section h-100">
+                    <div class="card-header">{{ UI_TEXT.pending_notebook_reviews }}</div>
+                    <div class="card-body">
+                        {% for course in pending_courses %}
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <strong>{{ course.title }}</strong>
+                                        <div class="text-muted small">{{ course.creator.get_display_name }} · {{ course.updated_at|date:"Y-m-d H:i" }}</div>
+                                    </div>
+                                    <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.open_notebook }}</a>
+                                </div>
+                                <p class="mt-3 mb-3">{{ course.description }}</p>
+                                <form method="post" action="{% url 'creator:notebook_review_action' course.id %}" class="review-form">
+                                    {% csrf_token %}
+                                    <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                        <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                                    </div>
+                                </form>
+                            </div>
+                        {% empty %}
+                            <p class="text-muted mb-0">{{ UI_TEXT.no_pending_notebook_reviews }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card management-section h-100">
+                    <div class="card-header">{{ UI_TEXT.pending_note_reviews }}</div>
+                    <div class="card-body">
+                        {% for draft in pending_drafts %}
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <strong>{{ draft.title }}</strong>
+                                        <div class="text-muted small">{{ draft.episode.section.course.title }} / {{ draft.episode.section.title }}</div>
+                                    </div>
+                                    <a href="{% url 'creator:note_edit' draft.episode.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.edit }}</a>
+                                </div>
+                                <div class="small text-muted mt-2">{{ draft.updated_at|date:"Y-m-d H:i" }}</div>
+                                <form method="post" action="{% url 'creator:note_review_action' draft.id %}" class="review-form mt-3">
+                                    {% csrf_token %}
+                                    <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                        <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                                    </div>
+                                </form>
+                            </div>
+                        {% empty %}
+                            <p class="text-muted mb-0">{{ UI_TEXT.no_pending_note_reviews }}</p>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
         </div>
-
-        <div class="card management-section">
-            <div class="card-header">{{ UI_TEXT.pending_notebook_reviews }}</div>
-            <div class="card-body">
-                {% for course in pending_courses %}
-                    <div class="border rounded p-3 mb-3">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                            <div>
-                                <strong>{{ course.title }}</strong>
-                                <div class="text-muted small">{{ course.creator.get_display_name }} · {{ course.updated_at|date:"Y-m-d H:i" }}</div>
-                            </div>
-                            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.open_notebook }}</a>
-                        </div>
-                        <p class="mt-3 mb-3">{{ course.description }}</p>
-                        <form method="post" action="{% url 'creator:notebook_review_action' course.id %}" class="review-form">
-                            {% csrf_token %}
-                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
-                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
-                            </div>
-                        </form>
-                    </div>
-                {% empty %}
-                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_notebook_reviews }}</p>
-                {% endfor %}
-            </div>
-        </div>
-
-        <div class="card management-section">
-            <div class="card-header">{{ UI_TEXT.pending_note_reviews }}</div>
-            <div class="card-body">
-                {% for draft in pending_drafts %}
-                    <div class="border rounded p-3 mb-3">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                            <div>
-                                <strong>{{ draft.title }}</strong>
-                                <div class="text-muted small">{{ draft.episode.section.course.title }} / {{ draft.episode.section.title }}</div>
-                            </div>
-                            <a href="{% url 'creator:note_edit' draft.episode.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.edit }}</a>
-                        </div>
-                        <div class="small text-muted mt-2">{{ draft.updated_at|date:"Y-m-d H:i" }}</div>
-                        <form method="post" action="{% url 'creator:note_review_action' draft.id %}" class="review-form mt-3">
-                            {% csrf_token %}
-                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
-                            <div class="d-flex gap-2">
-                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
-                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
-                            </div>
-                        </form>
-                    </div>
-                {% empty %}
-                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_note_reviews }}</p>
-                {% endfor %}
-            </div>
-        </div>
-
+    {% elif active_tab == 'users' %}
         <div class="card management-section">
             <div class="card-header">{{ UI_TEXT.user_moderation }}</div>
             <div class="card-body">
@@ -236,6 +336,141 @@
                 </div>
             </div>
         </div>
-    </div>
+    {% else %}
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card management-section h-100">
+                    <div class="card-header">群发站内信</div>
+                    <div class="card-body">
+                        <form method="post" action="{% url 'creator:notification_broadcast_create' %}">
+                            {% csrf_token %}
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">ID From</label>
+                                    <input class="form-control" type="number" name="id_from">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">ID To</label>
+                                    <input class="form-control" type="number" name="id_to">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">邮箱包含（每行一个，取并集）</label>
+                                    <textarea class="form-control" name="email_contains" rows="3" placeholder="@school.edu&#10;student"></textarea>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">邮箱正则</label>
+                                    <input class="form-control" type="text" name="email_regex" placeholder=".*@school\.edu$">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">角色</label>
+                                    <select class="form-select" name="roles" multiple size="3">
+                                        <option value="student">student</option>
+                                        <option value="teacher">teacher</option>
+                                        <option value="admin">admin</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">创作者状态</label>
+                                    <select class="form-select" name="creator_statuses" multiple size="4">
+                                        <option value="none">none</option>
+                                        <option value="pending">pending</option>
+                                        <option value="approved">approved</option>
+                                        <option value="rejected">rejected</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">风控状态</label>
+                                    <select class="form-select" name="moderation_statuses" multiple size="3">
+                                        <option value="normal">normal</option>
+                                        <option value="warning">warning</option>
+                                        <option value="restricted">restricted</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">收藏标签</label>
+                                    <select class="form-select" name="favorite_tag_ids" multiple size="4">
+                                        {% for tag in favorite_tags %}
+                                            <option value="{{ tag.id }}">{{ tag.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">标题</label>
+                                    <input class="form-control" type="text" name="title" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">正文</label>
+                                    <textarea class="form-control" name="body" rows="5" required></textarea>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-3">发送站内信</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card management-section mb-4">
+                    <div class="card-header">通知模板</div>
+                    <div class="card-body">
+                        {% for template in notification_templates %}
+                            <form method="post" action="{% url 'creator:notification_template_update' template.id %}" class="border rounded p-3 mb-3 template-form">
+                                {% csrf_token %}
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                                    <div>
+                                        <strong>{{ template.name }}</strong>
+                                        <div class="text-muted small">{{ template.key }} · {{ template.get_category_display }}</div>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="template{{ template.id }}" name="is_active" {% if template.is_active %}checked{% endif %}>
+                                        <label class="form-check-label" for="template{{ template.id }}">启用</label>
+                                    </div>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">名称</label>
+                                        <input class="form-control" type="text" name="name" value="{{ template.name }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">描述</label>
+                                        <input class="form-control" type="text" name="description" value="{{ template.description }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">标题模板</label>
+                                        <input class="form-control" type="text" name="title_template" value="{{ template.title_template }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">正文模板</label>
+                                        <textarea class="form-control" name="body_template" rows="4">{{ template.body_template }}</textarea>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-outline-primary mt-3">保存模板</button>
+                            </form>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="card management-section">
+                    <div class="card-header">最近群发记录</div>
+                    <div class="card-body">
+                        {% for broadcast in recent_broadcasts %}
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                                    <div>
+                                        <strong>{{ broadcast.title }}</strong>
+                                        <div class="text-muted small">{{ broadcast.created_by }} · {{ broadcast.created_at|date:"Y-m-d H:i" }}</div>
+                                    </div>
+                                    <span class="badge bg-primary">{{ broadcast.recipient_count }} 人</span>
+                                </div>
+                                <p class="mt-3 mb-0">{{ broadcast.body|linebreaksbr }}</p>
+                            </div>
+                        {% empty %}
+                            <p class="text-muted mb-0">还没有群发记录。</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}

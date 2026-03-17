@@ -254,6 +254,31 @@
             height: 28px;
             object-fit: cover;
         }
+
+        .notification-button {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.92);
+            border: 0;
+            position: relative;
+        }
+
+        .notification-button:hover,
+        .notification-button:focus {
+            color: #fff;
+        }
+
+        .notification-menu {
+            width: min(380px, 92vw);
+            padding: 0;
+        }
+
+        .notification-item {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .notification-item:last-child {
+            border-bottom: 0;
+        }
     </style>
 </head>
 <body>
@@ -315,6 +340,30 @@
                         </button>
                     </li>
                     {% if user.is_authenticated %}
+                        <li class="nav-item me-lg-2">
+                            <span class="nav-link small text-white-50 px-0">
+                                <i class="bi bi-broadcast-pin"></i> 在线 {{ ACTIVE_USERS_COUNT }}
+                            </span>
+                        </li>
+                        <li class="nav-item dropdown me-lg-2">
+                            <button class="btn nav-link notification-button" id="notificationDropdown" data-bs-toggle="dropdown" type="button" aria-expanded="false">
+                                <i class="bi bi-bell"></i>
+                                {% if UNREAD_NOTIFICATION_COUNT %}
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="notificationBadge">{{ UNREAD_NOTIFICATION_COUNT }}</span>
+                                {% else %}
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="notificationBadge">0</span>
+                                {% endif %}
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end notification-menu shadow" aria-labelledby="notificationDropdown">
+                                <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                                    <strong>站内信</strong>
+                                    <a href="{% url 'notifications:list' %}" class="small">查看全部</a>
+                                </div>
+                                <div id="notificationMenuBody">
+                                    <div class="px-3 py-3 text-muted small">正在加载最新消息...</div>
+                                </div>
+                            </div>
+                        </li>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
                                 <img src="{{ user.get_avatar_url }}" alt="Avatar" class="rounded-circle me-1 user-avatar">
@@ -332,6 +381,9 @@
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">
                                     <i class="bi bi-person"></i> {{ UI_TEXT.nav_profile }}
+                                </a></li>
+                                <li><a class="dropdown-item" href="{% url 'notifications:list' %}">
+                                    <i class="bi bi-bell"></i> 站内信
                                 </a></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="{% url 'accounts:logout' %}">
@@ -399,6 +451,68 @@
             localStorage.setItem('theme', newTheme);
             updateThemeIcon(newTheme);
         });
+
+        const notificationDropdown = document.getElementById('notificationDropdown');
+        const notificationMenuBody = document.getElementById('notificationMenuBody');
+        const notificationBadge = document.getElementById('notificationBadge');
+
+        function updateNotificationBadge(count) {
+            if (!notificationBadge) {
+                return;
+            }
+            notificationBadge.textContent = count;
+            notificationBadge.classList.toggle('d-none', count === 0);
+        }
+
+        function renderNotifications(items) {
+            if (!notificationMenuBody) {
+                return;
+            }
+            if (!items.length) {
+                notificationMenuBody.innerHTML = '<div class="px-3 py-3 text-muted small">暂无新消息。</div>';
+                return;
+            }
+
+            notificationMenuBody.innerHTML = items.map((item) => `
+                <div class="notification-item px-3 py-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <strong class="small">${item.title}</strong>
+                        <span class="text-muted small">${item.created_at}</span>
+                    </div>
+                    <div class="small mt-2 ${item.is_read ? 'text-muted' : ''}">${item.body}</div>
+                </div>
+            `).join('');
+        }
+
+        async function fetchNotifications() {
+            if (!notificationDropdown) {
+                return;
+            }
+            const response = await fetch('{% url "notifications:latest" %}');
+            const data = await response.json();
+            updateNotificationBadge(data.unread_count || 0);
+            renderNotifications(data.notifications || []);
+        }
+
+        async function markLatestNotificationsRead() {
+            if (!notificationDropdown) {
+                return;
+            }
+            await fetch('{% url "notifications:mark_latest_read" %}', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                },
+            });
+        }
+
+        if (notificationDropdown) {
+            fetchNotifications();
+            notificationDropdown.addEventListener('show.bs.dropdown', async () => {
+                await markLatestNotificationsRead();
+                await fetchNotifications();
+            });
+        }
     </script>
 
     {% block extra_js %}{% endblock %}

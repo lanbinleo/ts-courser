@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Complete Microsoft 365 Registration{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center mt-5">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow">
+                <div class="card-body p-5">
+                    <h2 class="card-title text-center mb-4">
+                        <i class="bi bi-shield-check"></i> 完成账号创建
+                    </h2>
+
+                    <div class="alert alert-info">
+                        已验证 Microsoft 365 组织邮箱：<strong>{{ oauth_email }}</strong>
+                    </div>
+
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="username" name="username" value="{% if existing_user %}{{ existing_user.username }}{% endif %}" required autofocus>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" name="password" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password_confirm" class="form-label">Confirm Password</label>
+                            <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="display_name_preview" class="form-label">Microsoft Display Name</label>
+                            <input type="text" class="form-control" id="display_name_preview" value="{{ oauth_display_name }}" disabled>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-person-check"></i> 创建账号并登录
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

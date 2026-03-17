@@ -41,6 +41,12 @@ class Announcement(models.Model):
 
 
 class SystemConfiguration(models.Model):
+    AUTH_MODE_CHOICES = [
+        ('mock_email_code', 'Mock email verification code'),
+        ('outlook_email_code', 'Outlook email verification code'),
+        ('microsoft_oauth', 'Microsoft 365 OAuth'),
+    ]
+
     singleton_key = models.BooleanField(default=True, unique=True, editable=False)
     creator_applications_open = models.BooleanField(default=True)
     uploads_enabled = models.BooleanField(default=True)
@@ -50,6 +56,26 @@ class SystemConfiguration(models.Model):
     upload_rate_limit_per_minute = models.PositiveIntegerField(default=20)
     write_rate_limit_per_minute = models.PositiveIntegerField(default=30)
     verification_rate_limit_per_hour = models.PositiveIntegerField(default=8)
+    verification_code_ttl_minutes = models.PositiveIntegerField(default=10)
+    auth_mode = models.CharField(max_length=32, choices=AUTH_MODE_CHOICES, default='mock_email_code')
+    allowed_email_domains = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Comma or newline separated school email domains, for example tsinglan.cn',
+    )
+    outlook_smtp_host = models.CharField(max_length=255, default='smtp.office365.com')
+    outlook_smtp_port = models.PositiveIntegerField(default=587)
+    outlook_smtp_username = models.CharField(max_length=255, blank=True)
+    outlook_smtp_password = models.CharField(max_length=255, blank=True)
+    outlook_smtp_use_tls = models.BooleanField(default=True)
+    outlook_from_email = models.EmailField(blank=True)
+    outlook_from_name = models.CharField(max_length=120, blank=True)
+    microsoft_tenant_id = models.CharField(max_length=255, blank=True, help_text='Tenant ID or "organizations".')
+    microsoft_client_id = models.CharField(max_length=255, blank=True)
+    microsoft_client_secret = models.CharField(max_length=255, blank=True)
+    microsoft_redirect_uri = models.URLField(blank=True)
+    microsoft_scope = models.CharField(max_length=255, default='openid profile email User.Read')
+    presence_window_minutes = models.PositiveIntegerField(default=10)
 
     def __str__(self):
         return 'System Configuration'
@@ -57,6 +83,20 @@ class SystemConfiguration(models.Model):
     @classmethod
     def get_solo(cls):
         return cls.objects.get_or_create(singleton_key=True)[0]
+
+    @property
+    def allowed_email_domain_list(self):
+        raw = self.allowed_email_domains.replace('\r', '\n').replace(',', '\n')
+        return [domain.strip().lower() for domain in raw.split('\n') if domain.strip()]
+
+    def is_email_allowed(self, email):
+        if '@' not in email:
+            return False
+        allowed_domains = self.allowed_email_domain_list
+        if not allowed_domains:
+            return True
+        domain = email.rsplit('@', 1)[1].lower()
+        return domain in allowed_domains
 
 
 class Course(models.Model):

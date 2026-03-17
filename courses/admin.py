@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Announcement, NoteDraft, SystemConfiguration, Tag, Course, Section, Episode
+
+from .models import Announcement, Course, Episode, NoteDraft, Section, SystemConfiguration, Tag
 
 
 @admin.register(Announcement)
@@ -11,7 +12,8 @@ class AnnouncementAdmin(admin.ModelAdmin):
 
 @admin.register(SystemConfiguration)
 class SystemConfigurationAdmin(admin.ModelAdmin):
-    list_display = ['singleton_key', 'creator_applications_open', 'uploads_enabled', 'review_required_for_untrusted']
+    list_display = ['singleton_key', 'auth_mode', 'creator_applications_open', 'uploads_enabled', 'review_required_for_untrusted']
+    readonly_fields = ['singleton_key']
 
 
 @admin.register(Tag)
@@ -36,7 +38,7 @@ class CourseAdmin(admin.ModelAdmin):
     inlines = [SectionInline]
 
     def save_model(self, request, obj, form, change):
-        if not change:  # If creating new object
+        if not change:
             obj.creator = request.user
         super().save_model(request, obj, form, change)
 

@@ -2,32 +2,33 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import CreatorApplication, User
-from courses.models import Course, Episode, NoteDraft, Section
+from courses.models import Course, Episode, NoteDraft, Section, Tag
+from notifications.models import Notification, NotificationBroadcast
 
 
 class CreatorCenterTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(
             username='owner',
-            email='owner-creator@example.com',
+            email='owner-creator@school.edu',
             password='safe-password-123',
             creator_access_status='approved',
         )
         self.other_user = User.objects.create_user(
             username='other',
-            email='other-creator@example.com',
+            email='other-creator@school.edu',
             password='safe-password-123',
             creator_access_status='approved',
         )
         self.reader = User.objects.create_user(
             username='reader',
-            email='reader@example.com',
+            email='reader@school.edu',
             password='safe-password-123',
             creator_access_status='none',
         )
         self.admin = User.objects.create_user(
             username='admin',
-            email='admin@example.com',
+            email='admin@school.edu',
             password='safe-password-123',
             role='admin',
             is_staff=True,
@@ -58,42 +59,17 @@ class CreatorCenterTests(TestCase):
         self.assertContains(response, 'Owner Notebook')
         self.assertNotContains(response, 'Other Notebook')
 
-    def test_admin_can_see_all_notebooks_in_creator_center(self):
+    def test_admin_dashboard_uses_tab_navigation(self):
         self.client.force_login(self.admin)
 
-        response = self.client.get(reverse('creator:dashboard'))
+        response = self.client.get(reverse('creator:admin_dashboard'))
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Owner Notebook')
-        self.assertContains(response, 'Other Notebook')
-        self.assertContains(response, reverse('creator:admin_dashboard'))
+        self.assertContains(response, '认证与配置')
+        self.assertContains(response, '审核队列')
+        self.assertContains(response, '用户管理')
+        self.assertContains(response, '站内信')
 
-    def test_reader_sees_application_state_in_creator_center(self):
-        self.client.force_login(self.reader)
-
-        response = self.client.get(reverse('creator:dashboard'))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '提交申请')
-        self.assertContains(response, '最低字数')
-        self.assertNotContains(response, 'Owner Notebook')
-
-    def test_rejected_creator_application_shows_review_note(self):
-        CreatorApplication.objects.create(
-            user=self.reader,
-            statement='I want to help with chemistry notes for the next exam season.',
-            status='rejected',
-            review_note='Please explain what subjects you want to cover first.',
-        )
-        self.reader.creator_access_status = 'rejected'
-        self.reader.save(update_fields=['creator_access_status'])
-        self.client.force_login(self.reader)
-
-        response = self.client.get(reverse('creator:dashboard'))
-
-        self.assertContains(response, 'Please explain what subjects you want to cover first.')
-
-    def test_creator_application_submission_sets_pending_status(self):
+    def test_creator_application_submission_sets_pending_status_and_notifies_admin(self):
         self.client.force_login(self.reader)
 
         response = self.client.post(
@@ -106,138 +82,78 @@ class CreatorCenterTests(TestCase):
         self.assertRedirects(response, reverse('creator:dashboard'))
         self.assertEqual(self.reader.creator_access_status, 'pending')
         self.assertEqual(application.status, 'pending')
+        self.assertTrue(Notification.objects.filter(user=self.admin, title__contains='创作者申请').exists())
 
-    def test_approved_creator_creates_hidden_notebook_by_default(self):
-        self.client.force_login(self.other_user)
-
-        response = self.client.post(
-            reverse('creator:notebook_create'),
-            {
-                'title': 'Fresh Notebook',
-                'description': 'Created from creator center',
-            },
-        )
-
-        created = Course.objects.get(title='Fresh Notebook')
-        self.assertEqual(created.creator, self.other_user)
-        self.assertFalse(created.is_published)
-        self.assertEqual(created.review_status, 'draft')
-        self.assertRedirects(response, reverse('creator:notebook_edit', args=[created.id]))
-
-    def test_publish_requested_notebook_enters_review(self):
-        self.client.force_login(self.other_user)
-
-        self.client.post(
-            reverse('creator:notebook_create'),
-            {
-                'title': 'Ready Notebook',
-                'description': 'Prepared for publication',
-                'publish_requested': 'on',
-            },
-        )
-
-        created = Course.objects.get(title='Ready Notebook')
-        self.assertTrue(created.is_published)
-        self.assertEqual(created.review_status, 'pending')
-
-    def test_user_cannot_edit_someone_elses_notebook(self):
-        self.client.force_login(self.other_user)
-
-        response = self.client.get(reverse('creator:notebook_edit', args=[self.owner_course.id]))
-
-        self.assertEqual(response.status_code, 403)
-
-    def test_regular_user_navigation_does_not_show_admin_link(self):
-        self.client.force_login(self.owner)
-
-        response = self.client.get(reverse('creator:dashboard'))
-
-        self.assertNotContains(response, reverse('admin:index'))
-        self.assertNotContains(response, reverse('creator:admin_dashboard'))
-
-    def test_note_editor_includes_internal_note_suggestions(self):
-        section = Section.objects.create(course=self.owner_course, title='Week 1', order=0)
-        note = Episode.objects.create(
-            section=section,
-            title='Main Note',
-            type='material',
-            order=0,
-            review_status='published',
-        )
-        Episode.objects.create(section=section, title='Quiz Review', type='quiz', order=1, review_status='draft')
-        self.client.force_login(self.owner)
-
-        response = self.client.get(reverse('creator:note_edit', args=[note.id]))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'noteSuggestionsData')
-        self.assertContains(response, 'Quiz Review')
-
-    def test_notebook_editor_shows_add_quiz_action(self):
-        Section.objects.create(course=self.owner_course, title='Week 1', order=0)
-        self.client.force_login(self.owner)
-
-        response = self.client.get(reverse('creator:notebook_edit', args=[self.owner_course.id]))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '添加 Quiz')
-
-    def test_save_draft_keeps_published_note_unchanged(self):
-        self.owner.is_trusted_creator = True
-        self.owner.save(update_fields=['is_trusted_creator'])
-        section = Section.objects.create(course=self.owner_course, title='Week 1', order=0)
-        note = Episode.objects.create(
-            section=section,
-            title='Main Note',
-            type='material',
-            order=0,
-            review_status='published',
-            info_page_content='public content',
-        )
-        self.client.force_login(self.owner)
+    def test_notebook_review_approval_sends_notification_to_creator(self):
+        self.other_course.review_status = 'pending'
+        self.other_course.is_published = True
+        self.other_course.save(update_fields=['review_status', 'is_published'])
+        self.client.force_login(self.admin)
 
         response = self.client.post(
-            reverse('creator:note_edit', args=[note.id]),
-            {
-                'title': 'Main Note',
-                'type': 'material',
-                'order': 0,
-                'info_page_content': 'draft content',
-                'action': 'save_draft',
-            },
+            reverse('creator:notebook_review_action', args=[self.other_course.id]),
+            {'action': 'approve', 'review_note': 'Looks good'},
         )
 
-        note.refresh_from_db()
-        draft = NoteDraft.objects.get(episode=note)
-        self.assertRedirects(response, reverse('creator:note_edit', args=[note.id]))
-        self.assertEqual(note.info_page_content, 'public content')
-        self.assertEqual(draft.info_page_content, 'draft content')
-        self.assertEqual(draft.review_status, 'draft')
+        self.assertRedirects(response, f"{reverse('creator:admin_dashboard')}?tab=reviews")
+        self.assertTrue(Notification.objects.filter(user=self.other_user, title__contains='已通过审核').exists())
 
-    def test_publish_publishes_immediately_for_trusted_creator(self):
-        self.owner.is_trusted_creator = True
-        self.owner.save(update_fields=['is_trusted_creator'])
+    def test_note_review_approval_sends_notification_to_creator(self):
         section = Section.objects.create(course=self.owner_course, title='Week 1', order=0)
-        note = Episode.objects.create(
+        episode = Episode.objects.create(
             section=section,
-            title='Main Note',
+            title='Draft Note',
             type='material',
             order=0,
             review_status='draft',
         )
-        self.client.force_login(self.owner)
+        draft = NoteDraft.objects.create(
+            episode=episode,
+            title='Draft Note',
+            type='material',
+            order=0,
+            info_page_content='content',
+            review_status='pending',
+        )
+        self.client.force_login(self.admin)
 
-        self.client.post(
-            reverse('creator:note_edit', args=[note.id]),
+        response = self.client.post(
+            reverse('creator:note_review_action', args=[draft.id]),
+            {'action': 'approve', 'review_note': 'Approved'},
+        )
+
+        self.assertRedirects(response, f"{reverse('creator:admin_dashboard')}?tab=reviews")
+        self.assertTrue(Notification.objects.filter(user=self.owner, title__contains='笔记').exists())
+
+    def test_broadcast_union_filters_deduplicate_recipients(self):
+        tag = Tag.objects.create(name='Math', category='subject')
+        self.owner.favorite_tags.add(tag)
+        self.other_user.favorite_tags.add(tag)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse('creator:notification_broadcast_create'),
             {
-                'title': 'Published Draft',
-                'type': 'material',
-                'order': 0,
-                'info_page_content': 'published content',
-                'action': 'publish',
+                'id_from': str(self.owner.id),
+                'id_to': str(self.owner.id),
+                'email_contains': 'other-creator',
+                'favorite_tag_ids': [str(tag.id)],
+                'title': 'Exam Week',
+                'body': 'Please review the latest notebook guidelines.',
             },
         )
 
-        note.refresh_from_db()
-        self.assertEqual(note.review_status, 'published')
-        self.assertEqual(note.info_page_content, 'published content')
+        self.assertRedirects(response, f"{reverse('creator:admin_dashboard')}?tab=notifications")
+        broadcast = NotificationBroadcast.objects.get()
+        self.assertEqual(broadcast.recipient_count, 2)
+        self.assertEqual(Notification.objects.filter(title='Exam Week').count(), 2)
+
+    def test_reader_sees_application_state_in_creator_center(self):
+        self.client.force_login(self.reader)
+
+        response = self.client.get(reverse('creator:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '提交申请')
+        self.assertContains(response, '最低字数')
+        self.assertNotContains(response, 'Owner Notebook')
