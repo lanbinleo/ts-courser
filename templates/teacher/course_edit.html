@@ -1,336 +1,207 @@
 {% extends 'base.html' %}
 
-{% block title %}Edit {{ course.title }} - Creator Center{% endblock %}
+{% block title %}{{ course.title }} - {{ UI_TEXT.nav_creator_center }}{% endblock %}
 
 {% block extra_css %}
 <style>
-.stats-card {
-    display: none;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    border: none;
+.section-card,
+.note-row {
+    border: 1px solid var(--border-color);
 }
 
-.stats-card .stat-item {
-    padding: 1rem;
-    text-align: center;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.stats-card .stat-item:last-child {
-    border-bottom: none;
-}
-
-.stats-card .stat-number {
-    font-size: 2rem;
-    font-weight: bold;
-}
-
-.stats-card .stat-label {
-    font-size: 0.9rem;
-    opacity: 0.9;
-}
-
-.section-card {
-    transition: all 0.2s;
-    cursor: grab;
-}
-
-.section-card:active {
-    cursor: grabbing;
-}
-
-.section-card:hover {
-    box-shadow: 0 0.5rem 1rem var(--shadow-color);
-}
-
-.section-card button,
-.section-card a {
-    cursor: pointer;
-}
-
-.collapsible-header {
-    cursor: pointer;
-    user-select: none;
-}
-
-.collapsible-header:hover {
-    background-color: var(--bg-tertiary) !important;
-}
-
-.episode-list-item {
-    transition: background-color 0.2s;
-    cursor: grab;
-}
-
-.episode-list-item:active {
-    cursor: grabbing;
-}
-
-.episode-list-item:hover {
+.section-card .card-header {
     background-color: var(--bg-tertiary);
 }
 
-.episode-list-item button,
-.episode-list-item a {
-    cursor: pointer;
-}
-
-.dragging {
-    opacity: 0.5;
+.drag-handle {
+    cursor: move;
+    color: var(--text-muted);
 }
 
 .drag-over {
     border-top: 3px solid var(--primary-color) !important;
 }
 
-.drag-handle {
-    cursor: move;
-    color: var(--text-secondary);
-}
-
-.drag-handle:hover {
-    color: var(--primary-color);
+.status-pill {
+    min-width: 96px;
+    text-align: center;
 }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid my-4">
-    <nav aria-label="breadcrumb">
+    <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'creator:dashboard' %}">Creator Center</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'creator:dashboard' %}">{{ UI_TEXT.nav_creator_center }}</a></li>
             <li class="breadcrumb-item active">{{ course.title }}</li>
         </ol>
     </nav>
 
-    <div class="row">
-        <!-- Left Sidebar: Stats and Notebook Info -->
-        <div class="col-md-3">
-            <!-- Statistics Card -->
-            <div class="card stats-card mb-3" style="opacity: none;">
-                <div class="card-body p-0">
-                    <div class="stat-item">
-                        <div class="stat-number">{{ sections|length }}</div>
-                        <div class="stat-label">Sections</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-number">{{ total_episodes }}</div>
-                        <div class="stat-label">Notes</div>
-                    </div>
-                    <div class="stat-item">
-                        <div class="stat-number">
-                            {% if course.is_published %}
-                                <i class="bi bi-check-circle-fill"></i>
-                            {% else %}
-                                <i class="bi bi-x-circle-fill"></i>
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    {{ UI_TEXT.notebook_settings }}
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label" for="title">{{ UI_TEXT.title_label }}</label>
+                            <input class="form-control" id="title" name="title" value="{{ course.title }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="description">{{ UI_TEXT.description }}</label>
+                            <textarea class="form-control" id="description" name="description" rows="5" required>{{ course.description }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="thumbnail">{{ UI_TEXT.cover_image }}</label>
+                            {% if course.thumbnail %}
+                                <img src="{{ course.thumbnail.url }}" class="img-fluid border mb-2" alt="{{ course.title }}">
                             {% endif %}
+                            <input class="form-control" id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
                         </div>
-                        <div class="stat-label">
-                            {% if course.is_published %}Published{% else %}Draft{% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Notebook Basic Info (Collapsible) -->
-            <div class="card mb-3">
-                <div class="card-header collapsible-header" data-bs-toggle="collapse" data-bs-target="#courseInfoCollapse">
-                    <h6 class="mb-0">
-                        <i class="bi bi-gear"></i> Notebook Settings
-                        <i class="bi bi-chevron-down float-end"></i>
-                    </h6>
-                </div>
-                <div id="courseInfoCollapse" class="collapse show">
-                    <div class="card-body">
-                        <form method="post" enctype="multipart/form-data" id="courseInfoForm">
-                            {% csrf_token %}
-
-                            <div class="mb-3">
-                                <label for="title" class="form-label">Title</label>
-                                <input type="text" class="form-control form-control-sm" id="title" name="title" value="{{ course.title }}" required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="description" class="form-label">Description</label>
-                                <textarea class="form-control form-control-sm" id="description" name="description" rows="4" required>{{ course.description }}</textarea>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="thumbnail" class="form-label">Thumbnail</label>
-                                {% if course.thumbnail %}
-                                    <div class="mb-2">
-                                        <img src="{{ course.thumbnail.url }}" class="img-thumbnail" style="max-width: 100%;">
-                                    </div>
-                                {% endif %}
-                                <input type="file" class="form-control form-control-sm" id="thumbnail" name="thumbnail" accept="image/*">
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Tags</label>
-                                <div class="form-text mb-2">Select applicable tags</div>
+                        <div class="mb-3">
+                            <label class="form-label">{{ UI_TEXT.track_and_subject }}</label>
+                            <div class="row g-2">
                                 {% for tag in tags %}
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="tags" value="{{ tag.id }}" id="tag{{ tag.id }}"
-                                               {% if tag in course.tags.all %}checked{% endif %}>
-                                        <label class="form-check-label small" for="tag{{ tag.id }}">
-                                            {{ tag.name }}
-                                        </label>
+                                    <div class="col-sm-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="tags" value="{{ tag.id }}" id="tag{{ tag.id }}" {% if tag in course.tags.all %}checked{% endif %}>
+                                            <label class="form-check-label" for="tag{{ tag.id }}">
+                                                {{ tag.name }} <span class="text-muted small">({{ tag.category }})</span>
+                                            </label>
+                                        </div>
                                     </div>
                                 {% endfor %}
                             </div>
-
-                            <div class="mb-3 form-check">
-                                <input type="checkbox" class="form-check-input" id="is_published" name="is_published"
-                                       {% if course.is_published %}checked{% endif %}>
-                                <label class="form-check-label" for="is_published">Published</label>
-                            </div>
-
-                            <button type="submit" class="btn btn-primary btn-sm w-100">
-                                <i class="bi bi-check-circle"></i> Save Changes
-                            </button>
-                        </form>
-                    </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="text-muted small mb-1">{{ UI_TEXT.status }}</div>
+                            {% if course.review_status == 'published' %}
+                                <span class="badge bg-success status-pill">{{ UI_TEXT.published }}</span>
+                            {% elif course.review_status == 'pending' %}
+                                <span class="badge bg-warning status-pill">{{ UI_TEXT.pending_review }}</span>
+                            {% elif course.review_status == 'rejected' %}
+                                <span class="badge bg-danger status-pill">{{ UI_TEXT.rejected }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary status-pill">{{ UI_TEXT.draft }}</span>
+                            {% endif %}
+                        </div>
+                        {% if course.review_note %}
+                            <div class="alert alert-secondary small">{{ course.review_note }}</div>
+                        {% endif %}
+                        <button type="submit" class="btn btn-primary w-100">{{ UI_TEXT.save_changes }}</button>
+                    </form>
                 </div>
             </div>
 
-            <!-- Quick Actions -->
             <div class="card">
-                <div class="card-body">
-                    <h6 class="card-title">Quick Actions</h6>
-                    <div class="d-grid gap-2">
-                        <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addSectionModal">
-                            <i class="bi bi-plus-circle"></i> Add Section
-                        </button>
-                        <a href="{% url 'courses:learning_interface' course.id %}" class="btn btn-outline-primary btn-sm" target="_blank">
-                            <i class="bi bi-eye"></i> Preview Notebook
-                        </a>
-                    </div>
+                <div class="card-header">{{ UI_TEXT.quick_actions }}</div>
+                <div class="card-body d-grid gap-2">
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSectionModal">
+                        <i class="bi bi-plus-circle"></i> {{ UI_TEXT.add_section }}
+                    </button>
+                    <a href="{% url 'courses:learning_interface' course.id %}" class="btn btn-outline-primary" target="_blank">
+                        <i class="bi bi-eye"></i> {{ UI_TEXT.preview_reader }}
+                    </a>
                 </div>
             </div>
         </div>
 
-        <!-- Right Main Area: Sections & Notes -->
-        <div class="col-md-9">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h3><i class="bi bi-pencil"></i> Sections & Notes</h3>
-                <span class="text-muted"><i class="bi bi-grip-vertical"></i> Drag to reorder</span>
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h3 class="mb-1">{{ UI_TEXT.sections_and_notes }}</h3>
+                    <div class="text-muted small">{{ UI_TEXT.drag_to_reorder }}</div>
+                </div>
             </div>
 
             <div id="sectionsContainer">
-            {% for section in sections %}
-                <div class="card section-card mb-3" draggable="true" data-section-id="{{ section.id }}">
-                    <div class="card-header collapsible-header d-flex justify-content-between align-items-center"
-                         data-bs-toggle="collapse" data-bs-target="#section{{ section.id }}Collapse">
-                        <div>
-                            <i class="bi bi-grip-vertical drag-handle me-2"></i>
-                            <i class="bi bi-folder"></i>
-                            <strong>{{ section.title }}</strong>
-                            <span class="badge bg-secondary ms-2">{{ section.episodes.all|length }} notes</span>
-                        </div>
-                        <div>
-                            <div class="btn-group">
-                                <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); addEpisode({{ section.id }}, 'material')">
-                                    <i class="bi bi-plus"></i> Add Note
-                                </button>
-                                <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); addEpisode({{ section.id }}, 'quiz')">
-                                    <i class="bi bi-patch-question"></i> Add Quiz
-                                </button>
+                {% for section in sections %}
+                    <div class="card section-card mb-3" draggable="true" data-section-id="{{ section.id }}">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-grip-vertical drag-handle"></i>
+                                <strong>{{ section.title }}</strong>
+                                <span class="badge bg-secondary">{{ section.episodes.all|length }} {{ UI_TEXT.notes }}</span>
                             </div>
-                            <i class="bi bi-chevron-down"></i>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-primary" type="button" onclick="addEpisode({{ section.id }}, 'material')">{{ UI_TEXT.add_note }}</button>
+                                <button class="btn btn-sm btn-outline-primary" type="button" onclick="addEpisode({{ section.id }}, 'quiz')">{{ UI_TEXT.add_quiz }}</button>
+                            </div>
                         </div>
-                    </div>
-                    <div id="section{{ section.id }}Collapse" class="collapse show">
-                        <div class="list-group list-group-flush episodes-container" data-section-id="{{ section.id }}">
+                        <div class="card-body p-0">
                             {% for episode in section.episodes.all %}
-                                <div class="list-group-item episode-list-item d-flex justify-content-between align-items-center"
-                                     draggable="true" data-episode-id="{{ episode.id }}">
-                                    <div>
-                                        <i class="bi bi-grip-vertical drag-handle me-2"></i>
-                                        {% if episode.type == 'material' %}
-                                            <i class="bi bi-file-text text-primary"></i>
+                                <div class="note-row list-group-item d-flex justify-content-between align-items-center" draggable="true" data-episode-id="{{ episode.id }}">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <i class="bi bi-grip-vertical drag-handle"></i>
+                                        {% if episode.type == 'quiz' %}
+                                            <i class="bi bi-patch-question text-warning"></i>
                                         {% else %}
-                                            <i class="bi bi-patch-question text-success"></i>
+                                            <i class="bi bi-file-text text-primary"></i>
                                         {% endif %}
-                                        <span class="ms-2">{{ episode.title }}</span>
-
-                                        <!-- Content indicators -->
-                                        <span class="ms-2">
-                                            {% if episode.info_page_content %}
-                                                <span class="badge bg-info" title="Has info content">
-                                                    <i class="bi bi-info-circle"></i>
-                                                </span>
-                                            {% endif %}
-                                            {% if episode.content_pdf %}
-                                                <span class="badge bg-primary" title="Has PDF">
-                                                    <i class="bi bi-file-pdf"></i>
-                                                </span>
-                                            {% endif %}
-                                            {% if episode.answer_pdf %}
-                                                <span class="badge bg-success" title="Has answer key">
-                                                    <i class="bi bi-check-circle"></i>
-                                                </span>
-                                            {% endif %}
-                                        </span>
+                                        <span>{{ episode.title }}</span>
+                                        {% if episode.review_status == 'published' %}
+                                            <span class="badge bg-success">{{ UI_TEXT.published }}</span>
+                                        {% elif episode.draft.review_status == 'pending' %}
+                                            <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
+                                        {% elif episode.review_status == 'rejected' or episode.draft.review_status == 'rejected' %}
+                                            <span class="badge bg-danger">{{ UI_TEXT.rejected }}</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ UI_TEXT.draft }}</span>
+                                        {% endif %}
                                     </div>
                                     <a href="{% url 'creator:note_edit' episode.id %}" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-pencil"></i> Edit
+                                        <i class="bi bi-pencil"></i> {{ UI_TEXT.edit }}
                                     </a>
                                 </div>
                             {% empty %}
-                                <div class="list-group-item text-muted text-center py-4">
-                                    <i class="bi bi-inbox"></i> No notes yet. Click "Add Note" or "Add Quiz" to create one.
-                                </div>
+                                <div class="p-4 text-center text-muted">{{ UI_TEXT.no_notes_yet }}</div>
                             {% endfor %}
                         </div>
                     </div>
-                </div>
-            {% empty %}
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle"></i> No sections yet. Click "Add Section" in the sidebar to get started.
-                </div>
-            {% endfor %}
+                {% empty %}
+                    <div class="alert alert-secondary">{{ UI_TEXT.no_sections }}</div>
+                {% endfor %}
             </div>
         </div>
     </div>
 </div>
 
-<!-- Add Section Modal -->
-<div class="modal fade" id="addSectionModal" tabindex="-1">
+<div class="modal fade" id="addSectionModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action="{% url 'creator:section_create' %}">
                 {% csrf_token %}
                 <input type="hidden" name="course_id" value="{{ course.id }}">
-
                 <div class="modal-header">
-                    <h5 class="modal-title">Add New Section</h5>
+                    <h5 class="modal-title">{{ UI_TEXT.add_section }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="sectionTitle" class="form-label">Section Title</label>
-                        <input type="text" class="form-control" id="sectionTitle" name="title" required>
-                        <div class="form-text">Choose a descriptive name for this section</div>
-                    </div>
+                    <label class="form-label" for="sectionTitle">{{ UI_TEXT.section_title }}</label>
+                    <input type="text" class="form-control" id="sectionTitle" name="title" required>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Section</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ UI_TEXT.cancel }}</button>
+                    <button type="submit" class="btn btn-primary">{{ UI_TEXT.add_section }}</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
 
-<!-- Add Episode Form (Hidden) -->
-<form id="addEpisodeForm" method="post" action="{% url 'creator:note_create' %}" style="display: none;">
+<form id="addEpisodeForm" method="post" action="{% url 'creator:note_create' %}" class="d-none">
     {% csrf_token %}
     <input type="hidden" name="section_id" id="episodeSectionId">
     <input type="hidden" name="title" value="New Note">
     <input type="hidden" name="type" id="episodeTypeInput" value="material">
 </form>
+{% endblock %}
 
+{% block extra_js %}
 <script>
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
@@ -341,184 +212,119 @@ function addEpisode(sectionId, type) {
     document.getElementById('addEpisodeForm').submit();
 }
 
-// Update chevron icon when collapsing/expanding
-document.querySelectorAll('.collapsible-header').forEach(header => {
-    header.addEventListener('click', function() {
-        const icon = this.querySelector('.bi-chevron-down, .bi-chevron-up');
-        if (icon) {
-            icon.classList.toggle('bi-chevron-down');
-            icon.classList.toggle('bi-chevron-up');
-        }
-    });
-});
-
-// ========== Drag and Drop for Sections ==========
 let draggedSection = null;
-
-document.querySelectorAll('.section-card').forEach(card => {
-    card.addEventListener('dragstart', function(e) {
-        // Don't allow drag from buttons or links
-        if (e.target.tagName === 'BUTTON' ||
-            e.target.tagName === 'A' ||
-            e.target.closest('button') ||
-            e.target.closest('a')) {
-            e.preventDefault();
+document.querySelectorAll('.section-card').forEach((card) => {
+    card.addEventListener('dragstart', (event) => {
+        if (event.target.closest('a') || event.target.closest('button')) {
+            event.preventDefault();
             return;
         }
-        draggedSection = this;
-        this.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/html', this.innerHTML);
+        draggedSection = card;
+        card.classList.add('dragging');
     });
 
-    card.addEventListener('dragend', function() {
-        this.classList.remove('dragging');
-        document.querySelectorAll('.section-card').forEach(c => c.classList.remove('drag-over'));
+    card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        document.querySelectorAll('.section-card').forEach((item) => item.classList.remove('drag-over'));
     });
 
-    card.addEventListener('dragover', function(e) {
-        e.preventDefault();
-        if (this === draggedSection) return;
-        this.classList.add('drag-over');
+    card.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        if (card !== draggedSection) {
+            card.classList.add('drag-over');
+        }
     });
 
-    card.addEventListener('dragleave', function() {
-        this.classList.remove('drag-over');
-    });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
 
-    card.addEventListener('drop', function(e) {
-        e.preventDefault();
-        if (this === draggedSection) return;
-
+    card.addEventListener('drop', (event) => {
+        event.preventDefault();
+        if (!draggedSection || card === draggedSection) {
+            return;
+        }
         const container = document.getElementById('sectionsContainer');
         const allCards = [...container.querySelectorAll('.section-card')];
         const draggedIndex = allCards.indexOf(draggedSection);
-        const targetIndex = allCards.indexOf(this);
-
+        const targetIndex = allCards.indexOf(card);
         if (draggedIndex < targetIndex) {
-            this.parentNode.insertBefore(draggedSection, this.nextSibling);
+            card.parentNode.insertBefore(draggedSection, card.nextSibling);
         } else {
-            this.parentNode.insertBefore(draggedSection, this);
+            card.parentNode.insertBefore(draggedSection, card);
         }
-
-        this.classList.remove('drag-over');
+        card.classList.remove('drag-over');
         saveSectionOrder();
     });
 });
 
 async function saveSectionOrder() {
-    const sections = document.querySelectorAll('.section-card');
-    const sectionOrders = [];
-    sections.forEach((section, index) => {
-        sectionOrders.push({
-            id: parseInt(section.dataset.sectionId),
-            order: index
-        });
+    const sectionOrders = [...document.querySelectorAll('.section-card')].map((section, index) => ({
+        id: Number(section.dataset.sectionId),
+        order: index,
+    }));
+
+    await fetch('{% url "creator:section_reorder" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken,
+        },
+        body: JSON.stringify({ section_orders: sectionOrders }),
     });
-
-    try {
-        const response = await fetch('{% url "creator:section_reorder" %}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrftoken
-            },
-            body: JSON.stringify({ section_orders: sectionOrders })
-        });
-
-        const data = await response.json();
-        if (data.success) {
-            console.log('Section order saved successfully');
-        }
-    } catch (error) {
-        console.error('Error saving section order:', error);
-    }
 }
 
-// ========== Drag and Drop for Episodes ==========
-document.querySelectorAll('.episodes-container').forEach(container => {
+document.querySelectorAll('.card-body').forEach((container) => {
     let draggedEpisode = null;
-
-    container.querySelectorAll('.episode-list-item').forEach(item => {
-        item.addEventListener('dragstart', function(e) {
-            // Don't allow drag from buttons or links
-            if (e.target.tagName === 'BUTTON' ||
-                e.target.tagName === 'A' ||
-                e.target.closest('button') ||
-                e.target.closest('a')) {
-                e.preventDefault();
+    container.querySelectorAll('.note-row').forEach((row) => {
+        row.addEventListener('dragstart', (event) => {
+            if (event.target.closest('a') || event.target.closest('button')) {
+                event.preventDefault();
                 return;
             }
-            draggedEpisode = this;
-            this.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/html', this.innerHTML);
+            draggedEpisode = row;
         });
 
-        item.addEventListener('dragend', function() {
-            this.classList.remove('dragging');
-            container.querySelectorAll('.episode-list-item').forEach(i => i.classList.remove('drag-over'));
-        });
-
-        item.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            if (this === draggedEpisode) return;
-            this.classList.add('drag-over');
-        });
-
-        item.addEventListener('dragleave', function() {
-            this.classList.remove('drag-over');
-        });
-
-        item.addEventListener('drop', function(e) {
-            e.preventDefault();
-            if (this === draggedEpisode) return;
-
-            const allItems = [...container.querySelectorAll('.episode-list-item')];
-            const draggedIndex = allItems.indexOf(draggedEpisode);
-            const targetIndex = allItems.indexOf(this);
-
-            if (draggedIndex < targetIndex) {
-                this.parentNode.insertBefore(draggedEpisode, this.nextSibling);
-            } else {
-                this.parentNode.insertBefore(draggedEpisode, this);
+        row.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            if (row !== draggedEpisode) {
+                row.classList.add('drag-over');
             }
+        });
 
-            this.classList.remove('drag-over');
-            saveEpisodeOrder(container.dataset.sectionId);
+        row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+
+        row.addEventListener('drop', (event) => {
+            event.preventDefault();
+            if (!draggedEpisode || row === draggedEpisode) {
+                return;
+            }
+            const allRows = [...container.querySelectorAll('.note-row')];
+            const draggedIndex = allRows.indexOf(draggedEpisode);
+            const targetIndex = allRows.indexOf(row);
+            if (draggedIndex < targetIndex) {
+                row.parentNode.insertBefore(draggedEpisode, row.nextSibling);
+            } else {
+                row.parentNode.insertBefore(draggedEpisode, row);
+            }
+            row.classList.remove('drag-over');
+            saveEpisodeOrder();
         });
     });
 });
 
-async function saveEpisodeOrder(sectionId) {
-    const container = document.querySelector(`.episodes-container[data-section-id="${sectionId}"]`);
-    const episodes = container.querySelectorAll('.episode-list-item');
-    const episodeOrders = [];
+async function saveEpisodeOrder() {
+    const episodeOrders = [...document.querySelectorAll('.note-row')].map((episode, index) => ({
+        id: Number(episode.dataset.episodeId),
+        order: index,
+    }));
 
-    episodes.forEach((episode, index) => {
-        episodeOrders.push({
-            id: parseInt(episode.dataset.episodeId),
-            order: index
-        });
+    await fetch('{% url "creator:episode_reorder" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrftoken,
+        },
+        body: JSON.stringify({ episode_orders: episodeOrders }),
     });
-
-    try {
-        const response = await fetch('{% url "creator:episode_reorder" %}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrftoken
-            },
-            body: JSON.stringify({ episode_orders: episodeOrders })
-        });
-
-        const data = await response.json();
-        if (data.success) {
-            console.log('Episode order saved successfully');
-        }
-    } catch (error) {
-        console.error('Error saving episode order:', error);
-    }
 }
 </script>
 {% endblock %}

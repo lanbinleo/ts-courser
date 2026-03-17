@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Announcement, Tag, Course, Section, Episode
+from .models import Announcement, NoteDraft, SystemConfiguration, Tag, Course, Section, Episode
 
 
 @admin.register(Announcement)
@@ -7,6 +7,11 @@ class AnnouncementAdmin(admin.ModelAdmin):
     list_display = ['title', 'is_active', 'updated_at']
     list_filter = ['is_active', 'updated_at']
     search_fields = ['title', 'body']
+
+
+@admin.register(SystemConfiguration)
+class SystemConfigurationAdmin(admin.ModelAdmin):
+    list_display = ['singleton_key', 'creator_applications_open', 'uploads_enabled', 'review_required_for_untrusted']
 
 
 @admin.register(Tag)
@@ -24,8 +29,8 @@ class SectionInline(admin.TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ['title', 'creator', 'is_published', 'created_at']
-    list_filter = ['is_published', 'created_at', 'tags']
+    list_display = ['title', 'creator', 'review_status', 'is_published', 'created_at']
+    list_filter = ['review_status', 'is_published', 'created_at', 'tags']
     search_fields = ['title', 'description']
     filter_horizontal = ['tags']
     inlines = [SectionInline]
@@ -52,7 +57,14 @@ class SectionAdmin(admin.ModelAdmin):
 
 @admin.register(Episode)
 class EpisodeAdmin(admin.ModelAdmin):
-    list_display = ['title', 'section', 'type', 'order', 'has_content', 'created_at']
-    list_filter = ['type', 'section__course']
+    list_display = ['title', 'section', 'type', 'review_status', 'order', 'has_content', 'created_at']
+    list_filter = ['type', 'review_status', 'section__course']
     search_fields = ['title', 'section__title']
     readonly_fields = ['created_at', 'updated_at']
+
+
+@admin.register(NoteDraft)
+class NoteDraftAdmin(admin.ModelAdmin):
+    list_display = ['episode', 'review_status', 'updated_at']
+    list_filter = ['review_status', 'updated_at']
+    search_fields = ['episode__title', 'title', 'info_page_content']

@@ -21,54 +21,45 @@
         :root {
             --primary-color: #883890;
             --primary-hover: #6d2d73;
-            --primary-light: #a855b8;
-            --primary-pale: #f3e8f5;
-
+            --primary-light: #eddaf0;
+            --primary-pale: #f5ecf6;
             --bg-primary: #ffffff;
-            --bg-secondary: #f8f9fa;
-            --bg-tertiary: #e9ecef;
-
-            --text-primary: #212529;
-            --text-secondary: #6c757d;
-            --text-muted: #adb5bd;
-
-            --border-color: #dee2e6;
-            --shadow-color: rgba(0, 0, 0, 0.1);
-
-            --success-color: #28a745;
-            --warning-color: #ffc107;
-            --danger-color: #dc3545;
-            --info-color: #17a2b8;
+            --bg-secondary: #f7f7f8;
+            --bg-tertiary: #ececef;
+            --text-primary: #161616;
+            --text-secondary: #595959;
+            --text-muted: #7c7c7c;
+            --border-color: #d8d8dc;
+            --shadow-color: rgba(0, 0, 0, 0.08);
+            --success-color: #1f8f57;
+            --warning-color: #c99500;
+            --danger-color: #c73737;
+            --info-color: #256fb7;
         }
 
         [data-theme="dark"] {
-            --primary-color: #a855b8;
-            --primary-hover: #c084cc;
-            --primary-light: #d0a3db;
-            --primary-pale: #3d2e42;
-
-            --bg-primary: #1a1a1a;
-            --bg-secondary: #2d2d2d;
-            --bg-tertiary: #3a3a3a;
-
-            --text-primary: #e5e5e5;
-            --text-secondary: #b0b0b0;
-            --text-muted: #808080;
-
-            --border-color: #404040;
-            --shadow-color: rgba(0, 0, 0, 0.3);
-
-            --success-color: #3dd865;
-            --warning-color: #ffd54f;
-            --danger-color: #f56565;
-            --info-color: #4fc3f7;
+            --primary-color: #a55ab0;
+            --primary-hover: #bb78c5;
+            --primary-light: #3f3144;
+            --primary-pale: #2f2533;
+            --bg-primary: #151515;
+            --bg-secondary: #1f1f20;
+            --bg-tertiary: #2b2b2d;
+            --text-primary: #f0f0f0;
+            --text-secondary: #c1c1c1;
+            --text-muted: #929292;
+            --border-color: #3a3a3f;
+            --shadow-color: rgba(0, 0, 0, 0.22);
+            --success-color: #32b06f;
+            --warning-color: #d9b041;
+            --danger-color: #e16262;
+            --info-color: #4b9ae6;
         }
 
         html, body {
-            height: 100%;
+            min-height: 100%;
             background-color: var(--bg-primary);
             color: var(--text-primary);
-            transition: background-color 0.3s ease, color 0.3s ease;
         }
 
         body {
@@ -85,51 +76,25 @@
             flex-shrink: 0;
             background-color: var(--bg-secondary) !important;
             color: var(--text-secondary) !important;
+            border-top: 1px solid var(--border-color);
         }
 
-        .bg-primary {
+        .navbar {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .bg-primary,
+        .btn-primary,
+        .badge.bg-primary,
+        .progress-bar {
             background-color: var(--primary-color) !important;
+            border-color: var(--primary-color) !important;
         }
 
-        .bg-light {
-            background-color: var(--bg-secondary) !important;
-        }
-
-        .text-muted {
-            color: var(--text-muted) !important;
-        }
-
-        .border {
-            border-color: var(--border-color) !important;
-        }
-
-        .card {
-            background-color: var(--bg-secondary);
-            color: var(--text-primary);
-            border-color: var(--border-color);
-        }
-
-        .table {
-            color: var(--text-primary);
-        }
-
-        .table-light {
-            background-color: var(--bg-tertiary) !important;
-            color: var(--text-primary) !important;
-        }
-
-        .table-hover tbody tr:hover {
-            background-color: var(--bg-tertiary);
-        }
-
-        .btn-primary {
-            background-color: var(--primary-color);
-            border-color: var(--primary-color);
-        }
-
-        .btn-primary:hover {
-            background-color: var(--primary-hover);
-            border-color: var(--primary-hover);
+        .btn-primary:hover,
+        .btn-primary:focus {
+            background-color: var(--primary-hover) !important;
+            border-color: var(--primary-hover) !important;
         }
 
         .btn-outline-primary {
@@ -137,152 +102,155 @@
             border-color: var(--primary-color);
         }
 
-        .btn-outline-primary:hover {
+        .btn-outline-primary:hover,
+        .btn-outline-primary:focus {
+            color: #fff;
             background-color: var(--primary-color);
             border-color: var(--primary-color);
-            color: white;
         }
 
-        .alert {
-            background-color: var(--bg-tertiary);
-            border-color: var(--border-color);
-            color: var(--text-primary);
+        .btn-secondary {
+            background-color: #6b6b73;
+            border-color: #6b6b73;
         }
 
-        .dropdown-menu {
+        .btn-secondary:hover,
+        .btn-secondary:focus {
+            background-color: #56565d;
+            border-color: #56565d;
+        }
+
+        .btn-success,
+        .badge.bg-success {
+            background-color: var(--success-color) !important;
+            border-color: var(--success-color) !important;
+        }
+
+        .btn-warning,
+        .badge.bg-warning {
+            background-color: var(--warning-color) !important;
+            border-color: var(--warning-color) !important;
+            color: #111 !important;
+        }
+
+        .btn-danger,
+        .badge.bg-danger {
+            background-color: var(--danger-color) !important;
+            border-color: var(--danger-color) !important;
+        }
+
+        .btn-info,
+        .badge.bg-info {
+            background-color: var(--info-color) !important;
+            border-color: var(--info-color) !important;
+            color: #fff !important;
+        }
+
+        .badge.bg-secondary {
+            background-color: #7b7f86 !important;
+        }
+
+        .card,
+        .modal-content,
+        .list-group-item,
+        .dropdown-menu,
+        .accordion-item,
+        .table,
+        .alert,
+        .form-control,
+        .form-select {
             background-color: var(--bg-secondary);
+            color: var(--text-primary);
             border-color: var(--border-color);
+        }
+
+        .table > :not(caption) > * > * {
+            background-color: transparent;
+            color: inherit;
+            border-color: var(--border-color);
+        }
+
+        .table-hover tbody tr:hover,
+        .list-group-item-action:hover,
+        .dropdown-item:hover,
+        .dropdown-item:focus {
+            background-color: var(--bg-tertiary);
         }
 
         .dropdown-item {
             color: var(--text-primary);
         }
 
-        .dropdown-item:hover {
-            background-color: var(--bg-tertiary);
+        .text-muted {
+            color: var(--text-muted) !important;
         }
 
-        .form-control, .form-select {
-            background-color: var(--bg-secondary);
-            color: var(--text-primary);
-            border-color: var(--border-color);
-        }
-
-        .form-control:focus, .form-select:focus {
-            background-color: var(--bg-secondary);
-            color: var(--text-primary);
+        .form-control:focus,
+        .form-select:focus,
+        .form-check-input:focus,
+        .accordion-button:focus,
+        .btn:focus {
             border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(136, 56, 144, 0.16);
         }
 
-        .theme-toggle {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1.2rem;
-            cursor: pointer;
-            padding: 0.5rem;
-            margin-left: 0.5rem;
-            transition: transform 0.2s;
+        .accordion-button {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
         }
 
-        .theme-toggle:hover {
-            transform: scale(1.1);
-        }
-
-        .progress-bar {
-            background-color: var(--primary-color) !important;
+        .accordion-button:not(.collapsed) {
+            background-color: var(--primary-pale);
+            color: var(--text-primary);
         }
 
         .breadcrumb {
             background-color: transparent;
         }
 
-        .breadcrumb-item a {
-            color: var(--primary-color);
-            text-decoration: none;
-        }
-
-        .breadcrumb-item a:hover {
-            color: var(--primary-hover);
-            text-decoration: underline;
-        }
-
-        .breadcrumb-item.active {
-            color: var(--text-secondary);
-        }
-
-        .modal-content {
-            background-color: var(--bg-secondary);
-            color: var(--text-primary);
-        }
-
-        .modal-header, .modal-footer {
-            border-color: var(--border-color);
-        }
-
-        .btn-close {
-            filter: var(--bs-btn-close-filter, invert(1) grayscale(100%) brightness(200%));
-        }
-
-        [data-theme="light"] .btn-close {
-            filter: none;
-        }
-
+        .breadcrumb-item a,
         a {
             color: var(--primary-color);
         }
 
+        .breadcrumb-item a:hover,
         a:hover {
             color: var(--primary-hover);
         }
 
-        .nav-link {
-            color: var(--text-primary);
+        .theme-toggle {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #fff;
+            width: 2.4rem;
+            height: 2.4rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
         }
 
-        .nav-link:hover {
-            color: var(--primary-color);
+        .theme-toggle:hover {
+            background-color: rgba(255, 255, 255, 0.12);
         }
 
-        .navbar-dark .nav-link {
-            color: rgba(255,255,255,.85);
+        .language-menu-button,
+        .navbar .btn-link.nav-link {
+            color: rgba(255, 255, 255, 0.92);
+            text-decoration: none;
         }
 
-        .navbar-dark .nav-link:hover {
-            color: white;
+        .language-menu-button:hover,
+        .language-menu-button:focus,
+        .navbar .btn-link.nav-link:hover,
+        .navbar .btn-link.nav-link:focus {
+            color: #fff;
         }
 
-        .list-group-item-action:hover {
-            background-color: var(--bg-tertiary);
-        }
-
-        .form-control:focus, .form-select:focus, .form-check-input:focus {
-            box-shadow: 0 0 0 0.25rem rgba(136, 56, 144, 0.25);
-        }
-
-        .btn-secondary {
-            background-color: var(--text-secondary);
-            border-color: var(--text-secondary);
-        }
-
-        .btn-secondary:hover {
-            background-color: var(--text-primary);
-            border-color: var(--text-primary);
-        }
-
-        .btn-success {
-            background-color: var(--success-color);
-            border-color: var(--success-color);
-        }
-
-        .btn-warning {
-            background-color: var(--warning-color);
-            border-color: var(--warning-color);
-        }
-
-        .btn-info {
-            background-color: var(--info-color);
-            border-color: var(--info-color);
+        .user-avatar {
+            width: 28px;
+            height: 28px;
+            object-fit: cover;
         }
     </style>
 </head>
@@ -310,6 +278,11 @@
                         </li>
                         {% if user.is_admin %}
                             <li class="nav-item">
+                                <a class="nav-link" href="{% url 'creator:admin_dashboard' %}">
+                                    <i class="bi bi-shield-check"></i> {{ UI_TEXT.nav_management }}
+                                </a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link" href="{% url 'admin:index' %}">
                                     <i class="bi bi-gear"></i> {{ UI_TEXT.nav_admin }}
                                 </a>
@@ -317,35 +290,41 @@
                         {% endif %}
                     {% endif %}
                 </ul>
-                <ul class="navbar-nav">
-                    <li class="nav-item d-flex align-items-center me-2">
-                        <form method="post" action="{% url 'accounts:set_language' %}" class="d-flex align-items-center gap-2">
-                            {% csrf_token %}
-                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                            <label for="languageSwitcher" class="text-white small">{{ UI_TEXT.language_label }}</label>
-                            <select id="languageSwitcher" name="language" class="form-select form-select-sm" onchange="this.form.submit()">
+                <ul class="navbar-nav align-items-lg-center">
+                    <li class="nav-item dropdown me-lg-2">
+                        <button class="btn btn-link nav-link language-menu-button dropdown-toggle" id="languageDropdown" data-bs-toggle="dropdown" type="button" aria-expanded="false">
+                            <i class="bi bi-translate"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <form method="post" action="{% url 'accounts:set_language' %}" class="language-switcher-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                 {% for option in UI_LANGUAGE_OPTIONS %}
-                                    <option value="{{ option.code }}" {% if option.code == UI_LANGUAGE %}selected{% endif %}>
+                                    <button type="submit" class="dropdown-item {% if option.code == UI_LANGUAGE %}active{% endif %}" name="language" value="{{ option.code }}">
                                         {{ option.label }}
-                                    </option>
+                                    </button>
                                 {% endfor %}
-                            </select>
-                        </form>
+                            </form>
+                        </div>
                     </li>
-                    <li class="nav-item">
-                        <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                    <li class="nav-item me-lg-2">
+                        <button class="theme-toggle" id="themeToggle" title="Toggle theme" type="button">
                             <i class="bi bi-sun-fill" id="themeIcon"></i>
                         </button>
                     </li>
                     {% if user.is_authenticated %}
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
-                                <img src="{{ user.get_avatar_url }}" alt="Avatar" class="rounded-circle me-1" style="width: 28px; height: 28px; object-fit: cover;">
+                                <img src="{{ user.get_avatar_url }}" alt="Avatar" class="rounded-circle me-1 user-avatar">
                                 {{ user.get_display_name }}
                                 {% if user.is_admin %}
                                     <span class="badge bg-danger">{{ UI_TEXT.admin_badge }}</span>
-                                {% else %}
+                                {% elif user.can_create_notebooks %}
                                     <span class="badge bg-success">{{ UI_TEXT.creator_badge }}</span>
+                                {% elif user.creator_access_status == 'pending' %}
+                                    <span class="badge bg-warning">{{ UI_TEXT.pending_badge }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ UI_TEXT.member_badge }}</span>
                                 {% endif %}
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -374,7 +353,7 @@
     {% if messages %}
         <div class="container mt-3">
             {% for message in messages %}
-                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
                     {{ message }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
@@ -386,7 +365,7 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="bg-light text-center text-muted py-4 mt-5">
+    <footer class="text-center py-4 mt-5">
         <div class="container">
             <p class="mb-0">{{ UI_TEXT.brand_name }} &copy; Coding Club 2025<br>{{ UI_TEXT.footer_line }}, <span id="version">v{{ VERSION }}</span></p>
         </div>
@@ -398,19 +377,6 @@
         const themeIcon = document.getElementById('themeIcon');
         const html = document.documentElement;
 
-        const currentTheme = html.getAttribute('data-theme');
-        updateThemeIcon(currentTheme);
-
-        themeToggle.addEventListener('click', () => {
-            const activeTheme = html.getAttribute('data-theme');
-            const newTheme = activeTheme === 'light' ? 'dark' : 'light';
-
-            html.setAttribute('data-theme', newTheme);
-            html.setAttribute('data-bs-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-            updateThemeIcon(newTheme);
-        });
-
         function updateThemeIcon(theme) {
             if (theme === 'dark') {
                 themeIcon.classList.remove('bi-sun-fill');
@@ -420,6 +386,17 @@
                 themeIcon.classList.add('bi-sun-fill');
             }
         }
+
+        updateThemeIcon(html.getAttribute('data-theme'));
+
+        themeToggle.addEventListener('click', () => {
+            const activeTheme = html.getAttribute('data-theme');
+            const newTheme = activeTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            html.setAttribute('data-bs-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        });
     </script>
 
     {% block extra_js %}{% endblock %}

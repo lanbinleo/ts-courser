@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from .models import UserProgress, EpisodeReadStatus, CourseEnrollment
 from courses.models import Episode, Course
+from ts_courser.security import RateLimitExceeded, enforce_rate_limit, get_system_configuration
 import uuid
 import os
 import magic
@@ -71,6 +72,19 @@ def mark_episode(request):
 @require_POST
 def vditor_upload(request):
     """Handle file uploads from Vditor markdown editor."""
+    config = get_system_configuration()
+    if not config.uploads_enabled or not request.user.can_upload_files:
+        return JsonResponse({'code': 1, 'msg': 'Uploads are currently disabled.'}, status=403)
+
+    try:
+        enforce_rate_limit(
+            key=f"upload:{request.user.id}",
+            limit=config.upload_rate_limit_per_minute,
+            window_seconds=60,
+        )
+    except RateLimitExceeded:
+        return JsonResponse({'code': 1, 'msg': 'Too many uploads. Please slow down.'}, status=429)
+
     if 'file[]' not in request.FILES:
         return JsonResponse({'code': 1, 'msg': 'No file provided'})
 
@@ -79,7 +93,11 @@ def vditor_upload(request):
 
     for uploaded_file in uploaded_files:
         # File validation
-        if uploaded_file.size > 10 * 1024 * 1024:  # 10MB limit
+        if uploaded_file.size > config.max_image_upload_mb * 1024 * 1024:
+            continue
+
+        ext = os.path.splitext(uploaded_file.name)[1].lower()
+        if ext not in {'.jpg', '.jpeg', '.png', '.gif', '.webp'}:
             continue
 
         # MIME type validation
@@ -88,14 +106,13 @@ def vditor_upload(request):
             file_mime = mime.from_buffer(uploaded_file.read(1024))
             uploaded_file.seek(0)
 
-            # Only allow images
-            if not file_mime.startswith('image/'):
+            # Only allow safe raster images, never SVG or script-capable formats.
+            if file_mime not in {'image/jpeg', 'image/png', 'image/gif', 'image/webp'}:
                 continue
         except Exception:
             continue
 
         # Generate unique filename
-        ext = os.path.splitext(uploaded_file.name)[1]
         unique_filename = f"{uuid.uuid4()}{ext}"
         file_path = os.path.join('vditor_uploads', unique_filename)
 
@@ -126,7 +143,7 @@ def enroll_course(request):
         return JsonResponse({'success': False, 'error': 'Course ID required'})
 
     try:
-        course = Course.objects.get(id=course_id, is_published=True)
+        course = Course.objects.get(id=course_id, review_status='published')
 
         # Check if already enrolled
         enrollment, created = CourseEnrollment.objects.get_or_create(

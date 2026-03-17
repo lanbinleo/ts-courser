@@ -1,0 +1,241 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ UI_TEXT.nav_management }} - {{ UI_TEXT.brand_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.management-grid {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.management-section {
+    border: 1px solid var(--border-color);
+}
+
+.management-section .card-header {
+    background-color: var(--bg-tertiary);
+    font-weight: 600;
+}
+
+.review-form textarea {
+    min-height: 88px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="display-6 mb-2"><i class="bi bi-shield-check"></i> {{ UI_TEXT.nav_management }}</h1>
+            <p class="text-muted mb-0">{{ UI_TEXT.management_subtitle }}</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'creator:dashboard' %}" class="btn btn-outline-primary">{{ UI_TEXT.nav_creator_center }}</a>
+            <a href="{% url 'admin:index' %}" class="btn btn-secondary">{{ UI_TEXT.nav_admin }}</a>
+        </div>
+    </div>
+
+    <div class="management-grid">
+        <div class="card management-section">
+            <div class="card-header">{{ UI_TEXT.system_configuration }}</div>
+            <div class="card-body">
+                <form method="post" action="{% url 'creator:configuration_update' %}">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="configApplications" name="creator_applications_open" {% if config.creator_applications_open %}checked{% endif %}>
+                                <label class="form-check-label" for="configApplications">{{ UI_TEXT.creator_applications_open }}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="configUploads" name="uploads_enabled" {% if config.uploads_enabled %}checked{% endif %}>
+                                <label class="form-check-label" for="configUploads">{{ UI_TEXT.uploads_enabled }}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="configReviews" name="review_required_for_untrusted" {% if config.review_required_for_untrusted %}checked{% endif %}>
+                                <label class="form-check-label" for="configReviews">{{ UI_TEXT.review_required }}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="maxMarkdownLength">{{ UI_TEXT.max_markdown_length }}</label>
+                            <input class="form-control" type="number" id="maxMarkdownLength" name="max_markdown_length" value="{{ config.max_markdown_length }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="maxImageUploadMb">{{ UI_TEXT.max_image_upload_mb }}</label>
+                            <input class="form-control" type="number" id="maxImageUploadMb" name="max_image_upload_mb" value="{{ config.max_image_upload_mb }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="uploadRateLimit">{{ UI_TEXT.upload_rate_limit }}</label>
+                            <input class="form-control" type="number" id="uploadRateLimit" name="upload_rate_limit_per_minute" value="{{ config.upload_rate_limit_per_minute }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="writeRateLimit">{{ UI_TEXT.write_rate_limit }}</label>
+                            <input class="form-control" type="number" id="writeRateLimit" name="write_rate_limit_per_minute" value="{{ config.write_rate_limit_per_minute }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="verificationRateLimit">{{ UI_TEXT.verification_rate_limit }}</label>
+                            <input class="form-control" type="number" id="verificationRateLimit" name="verification_rate_limit_per_hour" value="{{ config.verification_rate_limit_per_hour }}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt-3">{{ UI_TEXT.save_changes }}</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card management-section">
+            <div class="card-header">{{ UI_TEXT.pending_creator_applications }}</div>
+            <div class="card-body">
+                {% for application in pending_applications %}
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <strong>{{ application.user.get_display_name }}</strong>
+                                <div class="text-muted small">{{ application.user.email }} · {{ application.created_at|date:"Y-m-d H:i" }}</div>
+                            </div>
+                            <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
+                        </div>
+                        <p class="mt-3 mb-3">{{ application.statement|linebreaksbr }}</p>
+                        <form method="post" action="{% url 'creator:application_review' application.id %}" class="review-form">
+                            {% csrf_token %}
+                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                            </div>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_creator_applications }}</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card management-section">
+            <div class="card-header">{{ UI_TEXT.pending_notebook_reviews }}</div>
+            <div class="card-body">
+                {% for course in pending_courses %}
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <strong>{{ course.title }}</strong>
+                                <div class="text-muted small">{{ course.creator.get_display_name }} · {{ course.updated_at|date:"Y-m-d H:i" }}</div>
+                            </div>
+                            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.open_notebook }}</a>
+                        </div>
+                        <p class="mt-3 mb-3">{{ course.description }}</p>
+                        <form method="post" action="{% url 'creator:notebook_review_action' course.id %}" class="review-form">
+                            {% csrf_token %}
+                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                            </div>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_notebook_reviews }}</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card management-section">
+            <div class="card-header">{{ UI_TEXT.pending_note_reviews }}</div>
+            <div class="card-body">
+                {% for draft in pending_drafts %}
+                    <div class="border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div>
+                                <strong>{{ draft.title }}</strong>
+                                <div class="text-muted small">{{ draft.episode.section.course.title }} / {{ draft.episode.section.title }}</div>
+                            </div>
+                            <a href="{% url 'creator:note_edit' draft.episode.id %}" class="btn btn-sm btn-outline-primary">{{ UI_TEXT.edit }}</a>
+                        </div>
+                        <div class="small text-muted mt-2">{{ draft.updated_at|date:"Y-m-d H:i" }}</div>
+                        <form method="post" action="{% url 'creator:note_review_action' draft.id %}" class="review-form mt-3">
+                            {% csrf_token %}
+                            <textarea class="form-control mb-2" name="review_note" placeholder="{{ UI_TEXT.review_note }}"></textarea>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-success" type="submit" name="action" value="approve">{{ UI_TEXT.approve }}</button>
+                                <button class="btn btn-danger" type="submit" name="action" value="reject">{{ UI_TEXT.reject }}</button>
+                            </div>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p class="text-muted mb-0">{{ UI_TEXT.no_pending_note_reviews }}</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card management-section">
+            <div class="card-header">{{ UI_TEXT.user_moderation }}</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ UI_TEXT.owner }}</th>
+                                <th>{{ UI_TEXT.status }}</th>
+                                <th>{{ UI_TEXT.moderation }}</th>
+                                <th>{{ UI_TEXT.permissions }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for managed_user in managed_users %}
+                                <tr>
+                                    <td>
+                                        <div>{{ managed_user.get_display_name }}</div>
+                                        <div class="text-muted small">{{ managed_user.email }}</div>
+                                    </td>
+                                    <td>{{ managed_user.get_creator_access_status_display }}</td>
+                                    <td>{{ managed_user.get_moderation_status_display }}</td>
+                                    <td>
+                                        <form method="post" action="{% url 'creator:user_moderation_update' managed_user.id %}" class="row g-2 align-items-center">
+                                            {% csrf_token %}
+                                            <div class="col-md-4">
+                                                <select class="form-select form-select-sm" name="creator_access_status">
+                                                    <option value="none" {% if managed_user.creator_access_status == 'none' %}selected{% endif %}>none</option>
+                                                    <option value="pending" {% if managed_user.creator_access_status == 'pending' %}selected{% endif %}>pending</option>
+                                                    <option value="approved" {% if managed_user.creator_access_status == 'approved' %}selected{% endif %}>approved</option>
+                                                    <option value="rejected" {% if managed_user.creator_access_status == 'rejected' %}selected{% endif %}>rejected</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <select class="form-select form-select-sm" name="moderation_status">
+                                                    <option value="normal" {% if managed_user.moderation_status == 'normal' %}selected{% endif %}>normal</option>
+                                                    <option value="warning" {% if managed_user.moderation_status == 'warning' %}selected{% endif %}>warning</option>
+                                                    <option value="restricted" {% if managed_user.moderation_status == 'restricted' %}selected{% endif %}>restricted</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="trusted{{ managed_user.id }}" name="is_trusted_creator" {% if managed_user.is_trusted_creator %}checked{% endif %}>
+                                                    <label class="form-check-label small" for="trusted{{ managed_user.id }}">{{ UI_TEXT.trusted }}</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-2">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="uploads{{ managed_user.id }}" name="can_upload_files" {% if managed_user.can_upload_files %}checked{% endif %}>
+                                                    <label class="form-check-label small" for="uploads{{ managed_user.id }}">{{ UI_TEXT.uploads }}</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-1">
+                                                <button class="btn btn-sm btn-primary w-100" type="submit">{{ UI_TEXT.save }}</button>
+                                            </div>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

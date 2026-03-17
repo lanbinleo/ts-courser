@@ -1,61 +1,66 @@
 {% extends 'base.html' %}
 
-{% block title %}Create Notebook - TS Notes{% endblock %}
+{% block title %}{{ UI_TEXT.create_notebook }} - {{ UI_TEXT.brand_name }}{% endblock %}
 
 {% block content %}
-<div class="container my-5">
-    <h1 class="mb-4"><i class="bi bi-plus-circle"></i> Create Notebook</h1>
-
-    <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-
-        <div class="mb-3">
-            <label for="title" class="form-label">Notebook Title *</label>
-            <input type="text" class="form-control" id="title" name="title" required>
+<div class="container my-5" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="display-6 mb-2"><i class="bi bi-plus-circle"></i> {{ UI_TEXT.create_notebook }}</h1>
+            <p class="text-muted mb-0">{{ UI_TEXT.create_notebook_help }}</p>
         </div>
+        <a href="{% url 'creator:dashboard' %}" class="btn btn-outline-primary">{{ UI_TEXT.back_to_library }}</a>
+    </div>
 
-        <div class="mb-3">
-            <label for="description" class="form-label">Description *</label>
-            <textarea class="form-control" id="description" name="description" rows="5" required></textarea>
-        </div>
+    <div class="card">
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
 
-        <div class="mb-3">
-            <label for="thumbnail" class="form-label">Cover Image</label>
-            <input type="file" class="form-control" id="thumbnail" name="thumbnail" accept="image/*">
-        </div>
+                <div class="mb-3">
+                    <label for="title" class="form-label">{{ UI_TEXT.title_label }}</label>
+                    <input type="text" class="form-control" id="title" name="title" required>
+                </div>
 
-        <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <label class="form-label mb-0">Tags</label>
-                <span class="text-muted small">Tags are maintained by admins in Django admin.</span>
-            </div>
-            <div class="row" id="tagsList">
-                {% for tag in tags %}
-                    <div class="col-md-3">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="tags" value="{{ tag.id }}" id="tag{{ tag.id }}">
-                            <label class="form-check-label" for="tag{{ tag.id }}">
-                                {{ tag.name }} ({{ tag.category }})
-                            </label>
-                        </div>
+                <div class="mb-3">
+                    <label for="description" class="form-label">{{ UI_TEXT.description }}</label>
+                    <textarea class="form-control" id="description" name="description" rows="5" required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label for="thumbnail" class="form-label">{{ UI_TEXT.cover_image }}</label>
+                    <input type="file" class="form-control" id="thumbnail" name="thumbnail" accept="image/jpeg,image/png,image/gif,image/webp">
+                    <div class="form-text">{{ UI_TEXT.cover_image_help }} {{ config.max_image_upload_mb }}MB.</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">{{ UI_TEXT.track_and_subject }}</label>
+                    <div class="row g-2">
+                        {% for tag in tags %}
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="tags" value="{{ tag.id }}" id="tag{{ tag.id }}">
+                                    <label class="form-check-label" for="tag{{ tag.id }}">
+                                        {{ tag.name }} <span class="text-muted small">({{ tag.category }})</span>
+                                    </label>
+                                </div>
+                            </div>
+                        {% endfor %}
                     </div>
-                {% endfor %}
-            </div>
-        </div>
+                </div>
 
-        <div class="mb-3 form-check">
-            <input type="checkbox" class="form-check-input" id="is_published" name="is_published">
-            <label class="form-check-label" for="is_published">
-                Publish this notebook and make it visible in the library
-            </label>
-        </div>
+                <div class="alert alert-secondary">
+                    {{ UI_TEXT.review_flow_help }}
+                </div>
 
-        <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check-circle"></i> Create Notebook
-            </button>
-            <a href="{% url 'creator:dashboard' %}" class="btn btn-secondary">Cancel</a>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> {{ UI_TEXT.create_notebook }}
+                    </button>
+                    <a href="{% url 'creator:dashboard' %}" class="btn btn-secondary">{{ UI_TEXT.cancel }}</a>
+                </div>
+            </form>
         </div>
-    </form>
+    </div>
 </div>
 {% endblock %}

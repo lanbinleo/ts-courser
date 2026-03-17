@@ -24,7 +24,7 @@ def get_editable_course_or_404(request, course_id):
 @login_required
 def course_list(request):
     """Display all published notebooks with optional tag filtering."""
-    courses = Course.objects.filter(is_published=True).prefetch_related('tags')
+    courses = Course.objects.filter(review_status='published').prefetch_related('tags')
 
     # Tag filtering
     track_filter = request.GET.get('track')
@@ -63,6 +63,8 @@ def course_overview(request, course_id):
     course = get_viewable_course_or_404(request, course_id)
 
     all_episodes = Episode.objects.filter(section__course=course)
+    if not course.can_edit(request.user):
+        all_episodes = all_episodes.filter(review_status='published')
     total_episodes = all_episodes.count()
     total_sections = course.sections.count()
     recent_notes = all_episodes.order_by('-updated_at')[:5]
@@ -81,6 +83,7 @@ def course_overview(request, course_id):
 def learning_interface(request, course_id, episode_id=None):
     """Notebook reading interface with sidebar navigation."""
     course = get_viewable_course_or_404(request, course_id)
+    can_edit = course.can_edit(request.user)
 
     # Get or create user progress
     progress, created = UserProgress.objects.get_or_create(
@@ -89,18 +92,24 @@ def learning_interface(request, course_id, episode_id=None):
     )
 
     # Get all sections with episodes
+    episode_queryset = Episode.objects.all()
+    if not can_edit:
+        episode_queryset = episode_queryset.filter(review_status='published')
+
     sections = Section.objects.filter(course=course).prefetch_related(
         Prefetch(
             'episodes',
-            queryset=Episode.objects.all().order_by('order')
+            queryset=episode_queryset.order_by('order')
         )
     )
 
     # Determine current episode
     if episode_id:
         current_episode = get_object_or_404(Episode, id=episode_id, section__course=course)
+        if not current_episode.can_view(request.user):
+            raise PermissionDenied("You do not have access to this note.")
     elif progress.current_episode:
-        current_episode = progress.current_episode
+        current_episode = progress.current_episode if progress.current_episode.can_view(request.user) else None
     else:
         # Get first episode
         first_section = sections.first()
@@ -132,7 +141,7 @@ def learning_interface(request, course_id, episode_id=None):
         'current_episode': current_episode,
         'current_read_status': current_read_status,
         'read_status_dict': read_status_dict,
-        'can_edit': course.can_edit(request.user),
+        'can_edit': can_edit,
         'safe_markdown_content': escape(current_episode.info_page_content) if current_episode and current_episode.info_page_content else '',
     }
     return render(request, 'courses/learning_interface.html', context)

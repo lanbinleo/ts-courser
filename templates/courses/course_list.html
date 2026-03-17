@@ -11,9 +11,15 @@
             <p class="text-muted">{{ UI_TEXT.library_subtitle }}</p>
         </div>
         <div class="col-lg-4 d-flex align-items-center justify-content-lg-end">
-            <a href="{% url 'creator:notebook_create' %}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> {{ UI_TEXT.create_notebook }}
-            </a>
+            {% if user.can_create_notebooks or user.is_admin %}
+                <a href="{% url 'creator:notebook_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> {{ UI_TEXT.create_notebook }}
+                </a>
+            {% else %}
+                <a href="{% url 'creator:dashboard' %}" class="btn btn-outline-primary">
+                    <i class="bi bi-pencil-square"></i> {{ UI_TEXT.nav_creator_center }}
+                </a>
+            {% endif %}
         </div>
     </div>
 
@@ -114,9 +120,6 @@
 .hover-shadow:hover {
     box-shadow: 0 0.5rem 1rem var(--shadow-color) !important;
     transition: box-shadow 0.3s ease-in-out;
-}
-.badge.bg-secondary {
-    background-color: var(--primary-light) !important;
 }
 </style>
 {% endblock %}

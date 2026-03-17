@@ -33,6 +33,29 @@ class User(AbstractUser):
     email_verification_code = models.CharField(max_length=6, blank=True, help_text='6-digit verification code')
     email_verification_sent_at = models.DateTimeField(null=True, blank=True, help_text='When verification code was sent')
     is_email_verified = models.BooleanField(default=False, help_text='Whether email has been verified')
+    creator_access_status = models.CharField(
+        max_length=12,
+        choices=[
+            ('none', 'No Access'),
+            ('pending', 'Pending'),
+            ('approved', 'Approved'),
+            ('rejected', 'Rejected'),
+        ],
+        default='none',
+        help_text='Whether the user can access creator features.',
+    )
+    moderation_status = models.CharField(
+        max_length=12,
+        choices=[
+            ('normal', 'Normal'),
+            ('warning', 'Warning'),
+            ('restricted', 'Restricted'),
+        ],
+        default='normal',
+        help_text='Moderation state for platform safety.',
+    )
+    is_trusted_creator = models.BooleanField(default=False, help_text='Trusted creators can publish without manual review.')
+    can_upload_files = models.BooleanField(default=True, help_text='Whether this user can upload files.')
 
     def __str__(self):
         return f"{self.username} ({self.role})"
@@ -43,7 +66,7 @@ class User(AbstractUser):
 
     @property
     def is_creator(self):
-        return self.is_active
+        return self.can_create_notebooks
 
     @property
     def is_teacher(self):
@@ -53,6 +76,14 @@ class User(AbstractUser):
     @property
     def is_admin(self):
         return self.role == 'admin' or self.is_staff
+
+    @property
+    def can_create_notebooks(self):
+        return self.is_authenticated and self.creator_access_status == 'approved' and self.moderation_status != 'restricted'
+
+    @property
+    def requires_review(self):
+        return not (self.is_admin or self.is_trusted_creator)
 
     @property
     def get_display_name(self):
@@ -70,3 +101,32 @@ class User(AbstractUser):
         if self.avatar:
             if os.path.isfile(self.avatar.path):
                 os.remove(self.avatar.path)
+
+
+class CreatorApplication(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('withdrawn', 'Withdrawn'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='creator_applications')
+    statement = models.TextField(max_length=2000)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='pending')
+    review_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reviewed_creator_applications',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} - {self.status}"

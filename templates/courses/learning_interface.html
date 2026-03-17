@@ -95,10 +95,10 @@
     max-width: 980px;
     margin: 0 auto;
     padding: 45px;
-    background: linear-gradient(180deg, rgba(168, 85, 184, 0.08), transparent 160px), var(--bg-secondary);
+    background-color: var(--bg-secondary);
     color: var(--text-primary);
     line-height: 1.7;
-    border-radius: 12px;
+    border: 1px solid var(--border-color);
 }
 
 .markdown-body h1, .markdown-body h2, .markdown-body h3 {
@@ -113,7 +113,6 @@
 .markdown-body code {
     background-color: var(--bg-tertiary);
     padding: 0.2em 0.4em;
-    border-radius: 6px;
     font-size: 85%;
     color: var(--text-primary);
 }
@@ -121,7 +120,6 @@
 .markdown-body pre {
     background-color: var(--bg-tertiary);
     padding: 16px;
-    border-radius: 6px;
     overflow: auto;
 }
 
@@ -131,8 +129,7 @@
 
 .markdown-body img {
     max-width: 100%;
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    border: 1px solid var(--border-color);
 }
 
 .accordion-button {
@@ -159,7 +156,6 @@
 
 .ts-answer-block .card-body {
     background-color: var(--bg-tertiary);
-    border-radius: 0.75rem;
 }
 
 .ts-inline-reveal {
@@ -170,9 +166,8 @@
 }
 
 .quiz-banner {
-    background: linear-gradient(135deg, rgba(136, 56, 144, 0.15), rgba(168, 85, 184, 0.08));
-    border: 1px solid rgba(136, 56, 144, 0.18);
-    border-radius: 0.9rem;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
     padding: 1rem 1.2rem;
 }
 </style>

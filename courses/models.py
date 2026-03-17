@@ -40,6 +40,25 @@ class Announcement(models.Model):
         return self.title
 
 
+class SystemConfiguration(models.Model):
+    singleton_key = models.BooleanField(default=True, unique=True, editable=False)
+    creator_applications_open = models.BooleanField(default=True)
+    uploads_enabled = models.BooleanField(default=True)
+    review_required_for_untrusted = models.BooleanField(default=True)
+    max_markdown_length = models.PositiveIntegerField(default=50000)
+    max_image_upload_mb = models.PositiveIntegerField(default=10)
+    upload_rate_limit_per_minute = models.PositiveIntegerField(default=20)
+    write_rate_limit_per_minute = models.PositiveIntegerField(default=30)
+    verification_rate_limit_per_hour = models.PositiveIntegerField(default=8)
+
+    def __str__(self):
+        return 'System Configuration'
+
+    @classmethod
+    def get_solo(cls):
+        return cls.objects.get_or_create(singleton_key=True)[0]
+
+
 class Course(models.Model):
     """
     Main course model containing sections and episodes.
@@ -58,6 +77,19 @@ class Course(models.Model):
     )
     tags = models.ManyToManyField(Tag, related_name='courses', blank=True)
     is_published = models.BooleanField(default=False)
+    review_status = models.CharField(
+        max_length=16,
+        choices=[
+            ('draft', 'Draft'),
+            ('pending', 'Pending Review'),
+            ('published', 'Published'),
+            ('rejected', 'Rejected'),
+        ],
+        default='draft',
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -73,7 +105,19 @@ class Course(models.Model):
         return bool(user.is_authenticated and (user.is_admin or self.creator_id == user.id))
 
     def can_view(self, user):
-        return self.is_published or self.can_edit(user)
+        return self.review_status == 'published' or self.can_edit(user)
+
+    def mark_published(self):
+        self.review_status = 'published'
+        self.is_published = True
+
+    def mark_pending(self):
+        self.review_status = 'pending'
+        self.is_published = False
+
+    def mark_draft(self):
+        self.review_status = 'draft'
+        self.is_published = False
 
 
 class Section(models.Model):
@@ -129,6 +173,19 @@ class Episode(models.Model):
     title = models.CharField(max_length=200)
     type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     order = models.IntegerField(default=0)
+    review_status = models.CharField(
+        max_length=16,
+        choices=[
+            ('draft', 'Draft'),
+            ('pending', 'Pending Review'),
+            ('published', 'Published'),
+            ('rejected', 'Rejected'),
+        ],
+        default='draft',
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
 
     # Content fields
     info_page_content = models.TextField(
@@ -169,3 +226,32 @@ class Episode(models.Model):
     def course(self):
         """Get the parent course."""
         return self.section.course
+
+    def can_view(self, user):
+        return self.review_status == 'published' or self.course.can_edit(user)
+
+
+class NoteDraft(models.Model):
+    REVIEW_STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('pending', 'Pending Review'),
+        ('rejected', 'Rejected'),
+    ]
+
+    episode = models.OneToOneField(Episode, on_delete=models.CASCADE, related_name='draft')
+    title = models.CharField(max_length=200)
+    type = models.CharField(max_length=10, choices=Episode.TYPE_CHOICES)
+    order = models.IntegerField(default=0)
+    info_page_content = models.TextField(blank=True)
+    review_status = models.CharField(max_length=16, choices=REVIEW_STATUS_CHOICES, default='draft')
+    review_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        verbose_name = 'note draft'
+        verbose_name_plural = 'note drafts'
+
+    def __str__(self):
+        return f"Draft for {self.episode_id}"

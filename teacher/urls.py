@@ -5,6 +5,13 @@ app_name = 'creator'
 
 urlpatterns = [
     path('', views.course_list, name='dashboard'),
+    path('applications/submit/', views.creator_application_submit, name='application_submit'),
+    path('admin/dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path('admin/applications/<int:application_id>/review/', views.creator_application_review, name='application_review'),
+    path('admin/users/<int:user_id>/moderation/', views.user_moderation_update, name='user_moderation_update'),
+    path('admin/notebooks/<int:course_id>/review/', views.notebook_review_action, name='notebook_review_action'),
+    path('admin/drafts/<int:draft_id>/review/', views.note_review_action, name='note_review_action'),
+    path('admin/configuration/', views.configuration_update, name='configuration_update'),
     path('notebooks/create/', views.course_create, name='notebook_create'),
     path('notebooks/<int:course_id>/edit/', views.course_edit, name='notebook_edit'),
     path('sections/create/', views.section_create, name='section_create'),

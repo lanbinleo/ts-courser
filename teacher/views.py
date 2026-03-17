@@ -1,341 +1,755 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
-from django.db import models
-from django.urls import reverse
-from courses.models import Course, Section, Episode, Tag
-import magic
+import json
 import os
+import uuid
+from functools import wraps
+
+import magic
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.files.storage import default_storage
+from django.db import models, transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import CreatorApplication, User
+from courses.models import Course, Episode, NoteDraft, Section, SystemConfiguration, Tag
+from ts_courser.security import RateLimitExceeded, enforce_rate_limit, get_system_configuration
 
 
 def creator_required(view_func):
-    """Decorator to require an authenticated creator."""
+    """Require a logged-in approved creator or an admin."""
+
+    @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return redirect('accounts:login')
-        return view_func(request, *args, **kwargs)
+            return redirect("accounts:login")
+        if request.user.is_admin or request.user.can_create_notebooks:
+            return view_func(request, *args, **kwargs)
+        messages.warning(request, "Creator access is required for this action.")
+        return redirect("creator:dashboard")
+
     return wrapper
 
 
+def staff_required(view_func):
+    """Require a logged-in admin/staff member."""
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("accounts:login")
+        if not request.user.is_admin:
+            raise PermissionDenied("Admin access is required.")
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
+def enforce_writer_limit(user):
+    config = get_system_configuration()
+    enforce_rate_limit(
+        key=f"writer:{user.id}",
+        limit=config.write_rate_limit_per_minute,
+        window_seconds=60,
+    )
+    return config
+
+
+def validate_image_upload(uploaded_file, *, max_size_mb):
+    if uploaded_file.size > max_size_mb * 1024 * 1024:
+        return False, f"Image size must be under {max_size_mb}MB."
+
+    ext = os.path.splitext(uploaded_file.name)[1].lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".gif", ".webp"}:
+        return False, "Only JPG, PNG, GIF, and WebP images are allowed."
+
+    try:
+        mime = magic.Magic(mime=True)
+        detected = mime.from_buffer(uploaded_file.read(2048))
+        uploaded_file.seek(0)
+    except Exception:
+        return False, "Could not validate image type."
+
+    if detected not in {"image/jpeg", "image/png", "image/gif", "image/webp"}:
+        return False, "Only JPG, PNG, GIF, and WebP images are allowed."
+    return True, ""
+
+
 def get_editable_course_or_404(request, course_id):
-    course = get_object_or_404(Course, id=course_id)
+    course = get_object_or_404(Course.objects.prefetch_related("tags"), id=course_id)
     if not course.can_edit(request.user):
         raise PermissionDenied("You can only manage your own notebooks.")
     return course
 
 
 def get_editable_section_or_404(request, section_id):
-    section = get_object_or_404(Section.objects.select_related('course'), id=section_id)
+    section = get_object_or_404(Section.objects.select_related("course"), id=section_id)
     if not section.course.can_edit(request.user):
         raise PermissionDenied("You can only manage your own notebooks.")
     return section
 
 
 def get_editable_episode_or_404(request, episode_id):
-    episode = get_object_or_404(Episode.objects.select_related('section__course'), id=episode_id)
+    episode = get_object_or_404(
+        Episode.objects.select_related("section__course").prefetch_related("section__course__tags"),
+        id=episode_id,
+    )
     if not episode.section.course.can_edit(request.user):
         raise PermissionDenied("You can only manage your own notebooks.")
     return episode
 
 
-@creator_required
+def should_require_review(user, config):
+    return config.review_required_for_untrusted and user.requires_review
+
+
+def prepare_course_review_state(course, user, config):
+    now = timezone.now()
+    if should_require_review(user, config):
+        course.mark_pending()
+        course.submitted_at = now
+    else:
+        course.mark_published()
+        course.reviewed_at = now
+        course.review_note = ""
+
+
+def get_or_create_note_draft(episode):
+    return NoteDraft.objects.get_or_create(
+        episode=episode,
+        defaults={
+            "title": episode.title,
+            "type": episode.type,
+            "order": episode.order,
+            "info_page_content": episode.info_page_content or "",
+            "review_status": "draft",
+            "review_note": "",
+        },
+    )[0]
+
+
+def apply_draft_to_episode(draft, *, review_note="", reviewed_at=None):
+    episode = draft.episode
+    reviewed_at = reviewed_at or timezone.now()
+    episode.title = draft.title
+    episode.type = draft.type
+    episode.order = draft.order
+    episode.info_page_content = draft.info_page_content
+    episode.review_status = "published"
+    episode.review_note = review_note
+    episode.reviewed_at = reviewed_at
+    episode.save()
+
+    draft.review_status = "draft"
+    draft.review_note = review_note
+    draft.save(update_fields=["review_status", "review_note", "updated_at"])
+    return episode
+
+
+def episode_has_public_content(episode):
+    return bool(episode.info_page_content or episode.content_pdf or episode.answer_pdf)
+
+
+def build_note_suggestions(course, current_episode_id):
+    return [
+        {
+            "title": sibling.title,
+            "type": sibling.get_type_display(),
+            "section": sibling.section.title,
+            "url": reverse("courses:learning_interface_episode", args=[course.id, sibling.id]),
+            "search": f"{sibling.title} {sibling.section.title}".lower(),
+        }
+        for sibling in Episode.objects.filter(section__course=course)
+        .exclude(id=current_episode_id)
+        .select_related("section")
+        .order_by("section__order", "order", "id")
+    ]
+
+
+@login_required
 def course_list(request):
-    """List notebooks available in the creator center."""
-    courses = Course.objects.prefetch_related('tags', 'creator')
+    """Creator dashboard with application state and admin review links."""
+    config = get_system_configuration()
+    courses = Course.objects.prefetch_related("tags", "creator")
     if not request.user.is_admin:
         courses = courses.filter(creator=request.user)
-    return render(request, 'teacher/course_list.html', {'courses': courses})
+
+    latest_application = request.user.creator_applications.first()
+
+    context = {
+        "courses": courses.order_by("-updated_at"),
+        "config": config,
+        "latest_application": latest_application,
+        "pending_course_reviews": Course.objects.filter(review_status="pending").count() if request.user.is_admin else 0,
+        "pending_note_reviews": NoteDraft.objects.filter(review_status="pending").count() if request.user.is_admin else 0,
+        "pending_creator_applications": CreatorApplication.objects.filter(status="pending").count()
+        if request.user.is_admin
+        else 0,
+    }
+    return render(request, "teacher/course_list.html", context)
+
+
+@login_required
+def creator_application_submit(request):
+    if request.method != "POST":
+        return redirect("creator:dashboard")
+
+    config = get_system_configuration()
+    if not config.creator_applications_open and not request.user.is_admin:
+        messages.error(request, "Creator applications are currently closed.")
+        return redirect("creator:dashboard")
+
+    statement = request.POST.get("statement", "").strip()
+    if len(statement) < 20:
+        messages.error(request, "Please provide a short statement about how you plan to contribute.")
+        return redirect("creator:dashboard")
+
+    latest_application = request.user.creator_applications.first()
+    if latest_application and latest_application.status == "pending":
+        messages.info(request, "Your creator application is already pending review.")
+        return redirect("creator:dashboard")
+
+    CreatorApplication.objects.create(
+        user=request.user,
+        statement=statement,
+        status="pending",
+    )
+    request.user.creator_access_status = "pending"
+    request.user.save(update_fields=["creator_access_status"])
+    messages.success(request, "Your creator application has been submitted.")
+    return redirect("creator:dashboard")
+
+
+@staff_required
+def admin_dashboard(request):
+    config = SystemConfiguration.get_solo()
+    context = {
+        "config": config,
+        "pending_applications": CreatorApplication.objects.select_related("user").filter(status="pending"),
+        "pending_courses": Course.objects.select_related("creator").filter(review_status="pending"),
+        "pending_drafts": NoteDraft.objects.select_related("episode__section__course", "episode__section__course__creator").filter(
+            review_status="pending"
+        ),
+        "managed_users": User.objects.order_by("username"),
+    }
+    return render(request, "teacher/admin_dashboard.html", context)
+
+
+@staff_required
+def creator_application_review(request, application_id):
+    if request.method != "POST":
+        return redirect("creator:admin_dashboard")
+
+    application = get_object_or_404(CreatorApplication.objects.select_related("user"), id=application_id)
+    action = request.POST.get("action")
+    review_note = request.POST.get("review_note", "").strip()
+    now = timezone.now()
+
+    if action not in {"approve", "reject"}:
+        messages.error(request, "Unknown review action.")
+        return redirect("creator:admin_dashboard")
+
+    application.status = "approved" if action == "approve" else "rejected"
+    application.review_note = review_note
+    application.reviewed_by = request.user
+    application.reviewed_at = now
+    application.save()
+
+    application.user.creator_access_status = "approved" if action == "approve" else "rejected"
+    application.user.save(update_fields=["creator_access_status"])
+    messages.success(request, "Creator application updated.")
+    return redirect("creator:admin_dashboard")
+
+
+@staff_required
+def user_moderation_update(request, user_id):
+    if request.method != "POST":
+        return redirect("creator:admin_dashboard")
+
+    managed_user = get_object_or_404(User, id=user_id)
+    managed_user.creator_access_status = request.POST.get("creator_access_status", managed_user.creator_access_status)
+    managed_user.moderation_status = request.POST.get("moderation_status", managed_user.moderation_status)
+    managed_user.is_trusted_creator = request.POST.get("is_trusted_creator") == "on"
+    managed_user.can_upload_files = request.POST.get("can_upload_files") == "on"
+    managed_user.save(
+        update_fields=[
+            "creator_access_status",
+            "moderation_status",
+            "is_trusted_creator",
+            "can_upload_files",
+        ]
+    )
+    messages.success(request, f"Updated moderation settings for {managed_user.username}.")
+    return redirect("creator:admin_dashboard")
+
+
+@staff_required
+def notebook_review_action(request, course_id):
+    if request.method != "POST":
+        return redirect("creator:admin_dashboard")
+
+    course = get_object_or_404(Course, id=course_id)
+    action = request.POST.get("action")
+    review_note = request.POST.get("review_note", "").strip()
+    now = timezone.now()
+
+    if action == "approve":
+        course.mark_published()
+    elif action == "reject":
+        course.review_status = "rejected"
+        course.is_published = False
+    else:
+        messages.error(request, "Unknown notebook review action.")
+        return redirect("creator:admin_dashboard")
+
+    course.review_note = review_note
+    course.reviewed_at = now
+    course.save()
+    messages.success(request, f'Notebook "{course.title}" review updated.')
+    return redirect("creator:admin_dashboard")
+
+
+@staff_required
+@transaction.atomic
+def note_review_action(request, draft_id):
+    if request.method != "POST":
+        return redirect("creator:admin_dashboard")
+
+    draft = get_object_or_404(
+        NoteDraft.objects.select_related("episode__section__course", "episode__section__course__creator"),
+        id=draft_id,
+    )
+    action = request.POST.get("action")
+    review_note = request.POST.get("review_note", "").strip()
+    now = timezone.now()
+    episode = draft.episode
+
+    if action == "approve":
+        apply_draft_to_episode(draft, review_note=review_note, reviewed_at=now)
+        if episode.course.review_status != "published":
+            episode.course.mark_published()
+            episode.course.reviewed_at = now
+            episode.course.save(update_fields=["review_status", "is_published", "reviewed_at"])
+    elif action == "reject":
+        draft.review_status = "rejected"
+        draft.review_note = review_note
+        draft.save(update_fields=["review_status", "review_note", "updated_at"])
+        if not episode_has_public_content(episode):
+            episode.review_status = "rejected"
+            episode.review_note = review_note
+            episode.reviewed_at = now
+            episode.save(update_fields=["review_status", "review_note", "reviewed_at", "updated_at"])
+    else:
+        messages.error(request, "Unknown note review action.")
+        return redirect("creator:admin_dashboard")
+
+    messages.success(request, f'Updated review state for "{episode.title}".')
+    return redirect("creator:admin_dashboard")
+
+
+@staff_required
+def configuration_update(request):
+    if request.method != "POST":
+        return redirect("creator:admin_dashboard")
+
+    config = SystemConfiguration.get_solo()
+    config.creator_applications_open = request.POST.get("creator_applications_open") == "on"
+    config.uploads_enabled = request.POST.get("uploads_enabled") == "on"
+    config.review_required_for_untrusted = request.POST.get("review_required_for_untrusted") == "on"
+    config.max_markdown_length = max(1000, int(request.POST.get("max_markdown_length", config.max_markdown_length)))
+    config.max_image_upload_mb = max(1, int(request.POST.get("max_image_upload_mb", config.max_image_upload_mb)))
+    config.upload_rate_limit_per_minute = max(
+        1, int(request.POST.get("upload_rate_limit_per_minute", config.upload_rate_limit_per_minute))
+    )
+    config.write_rate_limit_per_minute = max(
+        1, int(request.POST.get("write_rate_limit_per_minute", config.write_rate_limit_per_minute))
+    )
+    config.verification_rate_limit_per_hour = max(
+        1, int(request.POST.get("verification_rate_limit_per_hour", config.verification_rate_limit_per_hour))
+    )
+    config.save()
+    messages.success(request, "System configuration updated.")
+    return redirect("creator:admin_dashboard")
 
 
 @creator_required
 def course_create(request):
-    """Create a new notebook."""
-    if request.method == 'POST':
-        title = request.POST.get('title')
-        description = request.POST.get('description')
-        is_published = request.POST.get('is_published') == 'on'
-        tag_ids = request.POST.getlist('tags')
+    """Create a new notebook container."""
+    config = get_system_configuration()
+    if request.method == "POST":
+        try:
+            config = enforce_writer_limit(request.user)
+        except RateLimitExceeded:
+            messages.error(request, "You are making changes too quickly. Please slow down.")
+            return redirect("creator:notebook_create")
 
-        if not all([title, description]):
-            messages.error(request, 'Title and description are required.')
-            return redirect('creator:notebook_create')
+        title = request.POST.get("title", "").strip()
+        description = request.POST.get("description", "").strip()
+        tag_ids = request.POST.getlist("tags")
 
-        course = Course.objects.create(
+        if not title or not description:
+            messages.error(request, "Title and description are required.")
+            return redirect("creator:notebook_create")
+
+        course = Course(
             title=title,
             description=description,
             creator=request.user,
-            is_published=is_published
         )
+        prepare_course_review_state(course, request.user, config)
+        course.save()
 
-        # Handle thumbnail upload
-        if 'thumbnail' in request.FILES:
-            course.thumbnail = request.FILES['thumbnail']
-            course.save()
+        if "thumbnail" in request.FILES:
+            if not request.user.can_upload_files or not config.uploads_enabled:
+                messages.error(request, "Image uploads are currently disabled for your account.")
+                return redirect("creator:notebook_edit", course_id=course.id)
+            is_valid, error_message = validate_image_upload(
+                request.FILES["thumbnail"],
+                max_size_mb=config.max_image_upload_mb,
+            )
+            if not is_valid:
+                messages.error(request, error_message)
+            else:
+                course.thumbnail = request.FILES["thumbnail"]
+                course.save(update_fields=["thumbnail", "updated_at"])
 
-        # Add tags
         if tag_ids:
-            course.tags.set(tag_ids)
+            course.tags.set(Tag.objects.filter(id__in=tag_ids))
 
-        messages.success(request, f'Notebook "{title}" created successfully!')
-        return redirect('creator:notebook_edit', course_id=course.id)
+        if course.review_status == "pending":
+            messages.success(request, f'Notebook "{course.title}" created and submitted for review.')
+        else:
+            messages.success(request, f'Notebook "{course.title}" created successfully.')
+        return redirect("creator:notebook_edit", course_id=course.id)
 
-    tags = Tag.objects.all()
-    return render(request, 'teacher/course_form.html', {'tags': tags})
+    return render(
+        request,
+        "teacher/course_form.html",
+        {
+            "tags": Tag.objects.order_by("category", "name"),
+            "config": config,
+        },
+    )
 
 
 @creator_required
 def course_edit(request, course_id):
-    """Edit an existing notebook."""
+    """Edit notebook metadata and browse its note tree."""
     course = get_editable_course_or_404(request, course_id)
+    config = get_system_configuration()
 
-    if request.method == 'POST':
-        course.title = request.POST.get('title', course.title)
-        course.description = request.POST.get('description', course.description)
-        course.is_published = request.POST.get('is_published') == 'on'
-        tag_ids = request.POST.getlist('tags')
+    if request.method == "POST":
+        try:
+            config = enforce_writer_limit(request.user)
+        except RateLimitExceeded:
+            messages.error(request, "You are making changes too quickly. Please slow down.")
+            return redirect("creator:notebook_edit", course_id=course.id)
 
-        # Handle thumbnail upload
-        if 'thumbnail' in request.FILES:
-            course.thumbnail = request.FILES['thumbnail']
+        course.title = request.POST.get("title", course.title).strip() or course.title
+        course.description = request.POST.get("description", course.description).strip() or course.description
+        tag_ids = request.POST.getlist("tags")
 
+        if "thumbnail" in request.FILES:
+            if not request.user.can_upload_files or not config.uploads_enabled:
+                messages.error(request, "Image uploads are currently disabled for your account.")
+                return redirect("creator:notebook_edit", course_id=course.id)
+            is_valid, error_message = validate_image_upload(
+                request.FILES["thumbnail"],
+                max_size_mb=config.max_image_upload_mb,
+            )
+            if not is_valid:
+                messages.error(request, error_message)
+                return redirect("creator:notebook_edit", course_id=course.id)
+            course.thumbnail = request.FILES["thumbnail"]
+
+        prepare_course_review_state(course, request.user, config)
         course.save()
+        course.tags.set(Tag.objects.filter(id__in=tag_ids))
 
-        # Update tags
-        if tag_ids:
-            course.tags.set(tag_ids)
+        if course.review_status == "pending":
+            messages.success(request, "Notebook changes saved and submitted for review.")
         else:
-            course.tags.clear()
+            messages.success(request, "Notebook updated successfully.")
+        return redirect("creator:notebook_edit", course_id=course.id)
 
-        messages.success(request, f'Notebook "{course.title}" updated successfully!')
-        return redirect('creator:notebook_edit', course_id=course.id)
+    sections = Section.objects.filter(course=course).prefetch_related(
+        models.Prefetch(
+            "episodes",
+            queryset=Episode.objects.all().select_related("draft").order_by("order", "id"),
+        )
+    )
 
-    tags = Tag.objects.all()
-    sections = Section.objects.filter(course=course).prefetch_related('episodes')
-
-    # Calculate total episodes
     total_episodes = sum(section.episodes.count() for section in sections)
-
-    context = {
-        'course': course,
-        'tags': tags,
-        'sections': sections,
-        'total_episodes': total_episodes,
-    }
-    return render(request, 'teacher/course_edit.html', context)
+    return render(
+        request,
+        "teacher/course_edit.html",
+        {
+            "course": course,
+            "config": config,
+            "tags": Tag.objects.order_by("category", "name"),
+            "sections": sections,
+            "total_episodes": total_episodes,
+        },
+    )
 
 
 @creator_required
 def section_create(request):
     """Create a new notebook section."""
-    if request.method == 'POST':
-        course_id = request.POST.get('course_id')
-        title = request.POST.get('title')
+    if request.method != "POST":
+        return redirect("creator:dashboard")
 
-        if not all([course_id, title]):
-            messages.error(request, 'Course and title are required.')
-            return redirect('creator:dashboard')
+    try:
+        enforce_writer_limit(request.user)
+    except RateLimitExceeded:
+        messages.error(request, "You are making changes too quickly. Please slow down.")
+        return redirect("creator:dashboard")
 
-        course = get_editable_course_or_404(request, course_id)
+    course_id = request.POST.get("course_id")
+    title = request.POST.get("title", "").strip()
+    if not course_id or not title:
+        messages.error(request, "Notebook and section title are required.")
+        return redirect("creator:dashboard")
 
-        # Auto-calculate order (max + 1)
-        max_order = Section.objects.filter(course=course).aggregate(
-            models.Max('order')
-        )['order__max']
-        new_order = (max_order or -1) + 1
-
-        Section.objects.create(
-            course=course,
-            title=title,
-            order=new_order
-        )
-
-        messages.success(request, f'Section "{title}" created successfully!')
-        return redirect('creator:notebook_edit', course_id=course_id)
-
-    return redirect('creator:dashboard')
+    course = get_editable_course_or_404(request, course_id)
+    max_order = Section.objects.filter(course=course).aggregate(models.Max("order"))["order__max"]
+    Section.objects.create(course=course, title=title, order=(max_order or -1) + 1)
+    messages.success(request, f'Section "{title}" created.')
+    return redirect("creator:notebook_edit", course_id=course.id)
 
 
 @creator_required
 def episode_create(request):
-    """Create a new note."""
-    if request.method == 'POST':
-        section_id = request.POST.get('section_id')
-        title = request.POST.get('title')
-        episode_type = request.POST.get('type', 'material')
+    """Create a note shell and its initial draft."""
+    if request.method != "POST":
+        return redirect("creator:dashboard")
 
-        if not all([section_id, title]):
-            messages.error(request, 'Section and title are required.')
-            return redirect('creator:dashboard')
+    try:
+        enforce_writer_limit(request.user)
+    except RateLimitExceeded:
+        messages.error(request, "You are making changes too quickly. Please slow down.")
+        return redirect("creator:dashboard")
 
-        section = get_editable_section_or_404(request, section_id)
+    section_id = request.POST.get("section_id")
+    title = request.POST.get("title", "").strip()
+    episode_type = request.POST.get("type", "material")
+    if not section_id or not title:
+        messages.error(request, "Section and title are required.")
+        return redirect("creator:dashboard")
 
-        # Auto-calculate order (max + 1)
-        max_order = Episode.objects.filter(section=section).aggregate(
-            models.Max('order')
-        )['order__max']
-        new_order = (max_order or -1) + 1
-
-        episode = Episode.objects.create(
-            section=section,
-            title=title,
-            type=episode_type,
-            order=new_order
-        )
-
-        messages.success(request, f'Note "{title}" created successfully!')
-        return redirect('creator:note_edit', episode_id=episode.id)
-
-    return redirect('creator:dashboard')
+    section = get_editable_section_or_404(request, section_id)
+    max_order = Episode.objects.filter(section=section).aggregate(models.Max("order"))["order__max"]
+    episode = Episode.objects.create(
+        section=section,
+        title=title,
+        type=episode_type if episode_type in {"material", "quiz"} else "material",
+        order=(max_order or -1) + 1,
+        review_status="draft",
+    )
+    get_or_create_note_draft(episode)
+    messages.success(request, f'Note "{title}" created.')
+    return redirect("creator:note_edit", episode_id=episode.id)
 
 
 @creator_required
+@transaction.atomic
 def episode_edit(request, episode_id):
-    """Edit a note with markdown editor and file uploads."""
+    """Edit a note draft and submit it for review when ready."""
     episode = get_editable_episode_or_404(request, episode_id)
+    course = episode.section.course
+    config = get_system_configuration()
+    draft = get_or_create_note_draft(episode)
 
-    if request.method == 'POST':
-        episode.title = request.POST.get('title', episode.title)
-        episode.type = request.POST.get('type', episode.type)
-        episode.order = int(request.POST.get('order', episode.order))
-        episode.info_page_content = request.POST.get('info_page_content', '')
+    if request.method == "POST":
+        try:
+            config = enforce_writer_limit(request.user)
+        except RateLimitExceeded:
+            messages.error(request, "You are making changes too quickly. Please slow down.")
+            return redirect("creator:note_edit", episode_id=episode.id)
 
-        # Handle PDF uploads with validation
-        if 'content_pdf' in request.FILES:
-            pdf_file = request.FILES['content_pdf']
-            if validate_pdf(pdf_file):
-                episode.content_pdf = pdf_file
-            else:
-                messages.error(request, 'Invalid PDF file for content.')
+        title = request.POST.get("title", "").strip()
+        note_type = request.POST.get("type", draft.type)
+        order = request.POST.get("order", draft.order)
+        info_page_content = request.POST.get("info_page_content", "")
+        action = request.POST.get("action", "save_draft")
 
-        if 'answer_pdf' in request.FILES and episode.type == 'quiz':
-            pdf_file = request.FILES['answer_pdf']
-            if validate_pdf(pdf_file):
-                episode.answer_pdf = pdf_file
-            else:
-                messages.error(request, 'Invalid PDF file for answers.')
-
-        episode.save()
-        messages.success(request, f'Note "{episode.title}" updated successfully!')
-        return redirect('creator:notebook_edit', course_id=episode.section.course.id)
-
-    context = {
-        'episode': episode,
-        'course': episode.section.course,
-        'note_suggestions': [
-            {
-                'title': sibling.title,
-                'type': sibling.get_type_display(),
-                'section': sibling.section.title,
-                'url': reverse('courses:learning_interface_episode', args=[episode.section.course.id, sibling.id]),
-                'search': f"{sibling.title} {sibling.section.title}".lower(),
-            }
-            for sibling in Episode.objects.filter(section__course=episode.section.course)
-            .exclude(id=episode.id)
-            .select_related('section')
-            .order_by('section__order', 'order', 'id')
-        ],
-    }
-    return render(request, 'teacher/episode_edit.html', context)
-
-
-@creator_required
-def tag_create(request):
-    """Create a new tag via AJAX for admins only."""
-    if not request.user.is_admin:
-        return JsonResponse({'success': False, 'error': 'Only admins can create tags.'}, status=403)
-    if request.method == 'POST':
-        name = request.POST.get('name')
-        category = request.POST.get('category', 'subject')
-
-        if not name:
-            return JsonResponse({'success': False, 'error': 'Name is required'})
+        if not title:
+            messages.error(request, "Title is required.")
+            return redirect("creator:note_edit", episode_id=episode.id)
+        if len(info_page_content) > config.max_markdown_length:
+            messages.error(request, f"Markdown content must be under {config.max_markdown_length} characters.")
+            return redirect("creator:note_edit", episode_id=episode.id)
 
         try:
-            tag = Tag.objects.create(name=name, category=category)
-            return JsonResponse({
-                'success': True,
-                'tag': {
-                    'id': tag.id,
-                    'name': tag.name,
-                    'category': tag.category
-                }
-            })
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
+            order = int(order)
+        except (TypeError, ValueError):
+            order = draft.order
 
-    return JsonResponse({'success': False, 'error': 'Invalid request'})
+        draft.title = title
+        draft.type = note_type if note_type in {"material", "quiz"} else draft.type
+        draft.order = order
+        draft.info_page_content = info_page_content
+        draft.review_status = "draft"
+        draft.review_note = ""
+        draft.save()
+
+        if action == "submit_review":
+            if should_require_review(request.user, config):
+                draft.review_status = "pending"
+                draft.save(update_fields=["review_status", "updated_at"])
+                episode.submitted_at = timezone.now()
+                if not episode_has_public_content(episode):
+                    episode.review_status = "pending"
+                    episode.review_note = ""
+                    episode.save(update_fields=["submitted_at", "review_status", "review_note", "updated_at"])
+                else:
+                    episode.save(update_fields=["submitted_at", "updated_at"])
+                messages.success(request, "Draft submitted for review.")
+            else:
+                apply_draft_to_episode(draft, reviewed_at=timezone.now())
+                messages.success(request, "Note published successfully.")
+            return redirect("creator:note_edit", episode_id=episode.id)
+
+        if action == "save_changes":
+            apply_draft_to_episode(draft, reviewed_at=timezone.now())
+            messages.success(request, "Changes saved and published.")
+            return redirect("creator:note_edit", episode_id=episode.id)
+
+        messages.success(request, "Draft saved.")
+        return redirect("creator:note_edit", episode_id=episode.id)
+
+    editing_state = {
+        "title": draft.title,
+        "type": draft.type,
+        "order": draft.order,
+        "info_page_content": draft.info_page_content,
+    }
+
+    return render(
+        request,
+        "teacher/episode_edit.html",
+        {
+            "episode": episode,
+            "course": course,
+            "draft": draft,
+            "editing_state": editing_state,
+            "config": config,
+            "note_suggestions": build_note_suggestions(course, episode.id),
+        },
+    )
+
+
+@staff_required
+def tag_create(request):
+    """Create a new track/subject tag via AJAX."""
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request"}, status=405)
+
+    name = request.POST.get("name", "").strip()
+    category = request.POST.get("category", "subject")
+    if not name:
+        return JsonResponse({"success": False, "error": "Name is required"}, status=400)
+    if category not in {"track", "subject"}:
+        return JsonResponse({"success": False, "error": "Invalid category"}, status=400)
+
+    tag, created = Tag.objects.get_or_create(name=name, defaults={"category": category})
+    if not created and tag.category != category:
+        return JsonResponse({"success": False, "error": "This tag already exists in another category."}, status=400)
+
+    return JsonResponse(
+        {
+            "success": True,
+            "tag": {
+                "id": tag.id,
+                "name": tag.name,
+                "category": tag.category,
+            },
+        }
+    )
 
 
 @creator_required
 def section_reorder(request):
     """Reorder sections via AJAX."""
-    if request.method == 'POST':
-        try:
-            import json
-            data = json.loads(request.body)
-            section_orders = data.get('section_orders', [])
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request"}, status=405)
 
-            for item in section_orders:
-                section_id = item.get('id')
-                new_order = item.get('order')
-                section = get_editable_section_or_404(request, section_id)
-                section.order = new_order
-                section.save()
+    try:
+        enforce_writer_limit(request.user)
+        data = json.loads(request.body)
+        for item in data.get("section_orders", []):
+            section = get_editable_section_or_404(request, item.get("id"))
+            section.order = int(item.get("order", section.order))
+            section.save(update_fields=["order"])
+    except RateLimitExceeded:
+        return JsonResponse({"success": False, "error": "Rate limit exceeded"}, status=429)
+    except Exception as exc:
+        return JsonResponse({"success": False, "error": str(exc)}, status=400)
 
-            return JsonResponse({'success': True})
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
-
-    return JsonResponse({'success': False, 'error': 'Invalid request'})
+    return JsonResponse({"success": True})
 
 
 @creator_required
 def episode_reorder(request):
     """Reorder notes via AJAX."""
-    if request.method == 'POST':
-        try:
-            import json
-            data = json.loads(request.body)
-            episode_orders = data.get('episode_orders', [])
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "Invalid request"}, status=405)
 
-            for item in episode_orders:
-                episode_id = item.get('id')
-                new_order = item.get('order')
-                episode = get_editable_episode_or_404(request, episode_id)
-                episode.order = new_order
-                episode.save()
-
-            return JsonResponse({'success': True})
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
-
-    return JsonResponse({'success': False, 'error': 'Invalid request'})
-
-
-def validate_pdf(pdf_file):
-    """Validate uploaded PDF file."""
-    # Size check (50MB limit)
-    if pdf_file.size > 50 * 1024 * 1024:
-        return False
-
-    # MIME type check
     try:
-        mime = magic.Magic(mime=True)
-        file_mime = mime.from_buffer(pdf_file.read(2048))
-        pdf_file.seek(0)
+        enforce_writer_limit(request.user)
+        data = json.loads(request.body)
+        for item in data.get("episode_orders", []):
+            episode = get_editable_episode_or_404(request, item.get("id"))
+            new_order = int(item.get("order", episode.order))
+            episode.order = new_order
+            episode.save(update_fields=["order"])
+            draft = NoteDraft.objects.filter(episode=episode).first()
+            if draft:
+                draft.order = new_order
+                draft.save(update_fields=["order", "updated_at"])
+    except RateLimitExceeded:
+        return JsonResponse({"success": False, "error": "Rate limit exceeded"}, status=429)
+    except Exception as exc:
+        return JsonResponse({"success": False, "error": str(exc)}, status=400)
 
-        if file_mime not in ['application/pdf', 'application/x-pdf']:
-            return False
-    except Exception:
-        return False
+    return JsonResponse({"success": True})
 
-    # File header check (PDF magic number)
-    header = pdf_file.read(4)
-    pdf_file.seek(0)
 
-    if header != b'%PDF':
-        return False
+@creator_required
+def draft_image_upload(request):
+    """Optional creator-side upload endpoint for toolbar-based image insertion."""
+    if request.method != "POST":
+        return JsonResponse({"code": 1, "msg": "Invalid request"}, status=405)
 
-    return True
+    config = get_system_configuration()
+    if not config.uploads_enabled or not request.user.can_upload_files:
+        return JsonResponse({"code": 1, "msg": "Uploads are currently disabled."}, status=403)
+
+    try:
+        enforce_rate_limit(
+            key=f"upload:{request.user.id}",
+            limit=config.upload_rate_limit_per_minute,
+            window_seconds=60,
+        )
+    except RateLimitExceeded:
+        return JsonResponse({"code": 1, "msg": "Upload rate limit exceeded."}, status=429)
+
+    if "file[]" not in request.FILES:
+        return JsonResponse({"code": 1, "msg": "No file provided"}, status=400)
+
+    success_files = {}
+    for uploaded_file in request.FILES.getlist("file[]"):
+        is_valid, error_message = validate_image_upload(uploaded_file, max_size_mb=config.max_image_upload_mb)
+        if not is_valid:
+            return JsonResponse({"code": 1, "msg": error_message}, status=400)
+
+        ext = os.path.splitext(uploaded_file.name)[1].lower()
+        file_path = os.path.join("vditor_uploads", f"{uuid.uuid4()}{ext}")
+        saved_path = default_storage.save(file_path, uploaded_file)
+        success_files[uploaded_file.name] = request.build_absolute_uri(settings.MEDIA_URL + saved_path)
+
+    return JsonResponse({"code": 0, "data": {"succMap": success_files}})

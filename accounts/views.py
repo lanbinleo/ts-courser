@@ -12,6 +12,7 @@ from courses.models import Tag
 import random
 import string
 from ts_courser.i18n import get_ui_language, translate
+from ts_courser.security import RateLimitExceeded, get_system_configuration, enforce_rate_limit
 
 
 def generate_verification_code():
@@ -30,6 +31,17 @@ def send_verification_code(request):
     # Check if email already exists
     if User.objects.filter(email=email).exists():
         return JsonResponse({'success': False, 'error': 'Email already registered'})
+
+    try:
+        config = get_system_configuration()
+        limiter_key = f"verification:{request.user.id}" if request.user.is_authenticated else f"verification-ip:{request.META.get('REMOTE_ADDR', 'unknown')}"
+        enforce_rate_limit(
+            key=limiter_key,
+            limit=config.verification_rate_limit_per_hour,
+            window_seconds=3600,
+        )
+    except RateLimitExceeded:
+        return JsonResponse({'success': False, 'error': 'Too many verification requests. Please wait and try again later.'}, status=429)
 
     # Generate verification code
     code = generate_verification_code()
@@ -101,7 +113,8 @@ def register(request):
                 username=username,
                 email=email,
                 password=password,
-                role='student'
+                role='student',
+                creator_access_status='none',
             )
             user.is_email_verified = True
             user.save()
