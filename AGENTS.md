@@ -1,7 +1,7 @@
 # TS-Courser Alpha Notes
 
 ## Current Branch
-- Active rebuild branch: `alpha/0.1.0`
+- Active rebuild branch: `alpha/0.1.1`
 - `main` stays as the stable pre-rebuild branch.
 
 ## Product Repositioning
@@ -29,6 +29,6 @@
 - Validate uploaded files by type and size.
 
 ## Delivery Rules
-- Make incremental commits on `alpha/0.1.0` after each completed part.
+- Make incremental commits on `alpha/0.1.1` after each completed part.
 - Stop this implementation round only after tests are written and passing.
 - Use `uv` for Python commands. Prefer a workspace-local cache directory if needed.

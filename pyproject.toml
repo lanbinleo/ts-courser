@@ -1,7 +1,7 @@
 [project]
 name = "ts-courser"
-version = "0.1.0"
-description = "An MVP-version online learning platform for students to browse courses and practice with quizzes"
+version = "0.1.1"
+description = "A campus notebook-sharing platform for collaborative learning and creator publishing"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

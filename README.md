@@ -2,14 +2,16 @@
 
 # TS-Courser
 
-An MVP-version online learning platform inspired by Khan Academy, designed for students to browse courses, track learning progress, and practice with quizzes.
+Current local alpha version: `0.1.1-alpha`
+
+A campus notebook-sharing platform for students to publish, review, browse, and learn from shared notes and quizzes.
 
 ## Project Description
 
-TS-Courser is a web-based learning management system that provides:
-- **For Students**: Browse courses by tags/tracks (AP/A-Level), track reading progress, access learning materials and quizzes with PDF support
-- **For Teachers**: Create and edit courses, manage sections and episodes, upload materials with markdown editor and PDF files
-- **For Admins**: Manage all courses, users, and verify teacher accounts
+TS-Courser is being rebuilt into a campus knowledge-sharing system that provides:
+- **For Readers**: Browse notebooks by track/subject, track reading progress, and study note or quiz content
+- **For Creators**: Create notebooks, draft note content, request publication, and manage their own creator workspace
+- **For Admins**: Review creator applications, moderate users, and approve visible notebook content
 
 The platform supports two types of learning episodes:
 - **Material Episodes**: Learning content with markdown-rendered info pages or PDF documents
