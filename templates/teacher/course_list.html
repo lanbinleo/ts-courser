@@ -83,7 +83,12 @@
                 {% if user.creator_access_status == 'pending' %}
                     <div class="alert alert-warning mb-0">{{ UI_TEXT.creator_application_pending }}</div>
                 {% elif user.creator_access_status == 'rejected' %}
-                    <div class="alert alert-danger">{{ UI_TEXT.creator_application_rejected }}</div>
+                    <div class="alert alert-danger">
+                        <div>{{ UI_TEXT.creator_application_rejected }}</div>
+                        {% if latest_application and latest_application.review_note %}
+                            <div class="small mt-2">{{ latest_application.review_note }}</div>
+                        {% endif %}
+                    </div>
                 {% elif latest_application %}
                     <div class="alert alert-secondary">{{ UI_TEXT.latest_application_status }}: {{ latest_application.get_status_display }}</div>
                 {% endif %}
@@ -92,8 +97,8 @@
                     <form method="post" action="{% url 'creator:application_submit' %}" class="mt-3">
                         {% csrf_token %}
                         <label for="creatorStatement" class="form-label">{{ UI_TEXT.creator_application_statement }}</label>
-                        <textarea id="creatorStatement" class="form-control" name="statement" rows="5" required></textarea>
-                        <div class="form-text">{{ UI_TEXT.creator_application_help }}</div>
+                        <textarea id="creatorStatement" class="form-control" name="statement" rows="5" minlength="{{ creator_application_min_length }}" required></textarea>
+                        <div class="form-text">{{ UI_TEXT.creator_application_help }} {{ UI_TEXT.minimum_characters }} {{ creator_application_min_length }}</div>
                         <button type="submit" class="btn btn-primary mt-3">
                             <i class="bi bi-send"></i> {{ UI_TEXT.submit_application }}
                         </button>
@@ -117,7 +122,8 @@
                             <tr>
                                 <th>{{ UI_TEXT.notebook }}</th>
                                 <th>{{ UI_TEXT.owner }}</th>
-                                <th>{{ UI_TEXT.status }}</th>
+                                <th>{{ UI_TEXT.visibility }}</th>
+                                <th>{{ UI_TEXT.review }}</th>
                                 <th>{{ UI_TEXT.updated }}</th>
                                 <th>{{ UI_TEXT.actions }}</th>
                             </tr>
@@ -128,14 +134,23 @@
                                     <td>{{ course.title }}</td>
                                     <td>{{ course.creator.get_display_name }}</td>
                                     <td>
-                                        {% if course.review_status == 'published' %}
-                                            <span class="badge bg-success">{{ UI_TEXT.published }}</span>
-                                        {% elif course.review_status == 'pending' %}
-                                            <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
-                                        {% elif course.review_status == 'rejected' %}
-                                            <span class="badge bg-danger">{{ UI_TEXT.rejected }}</span>
+                                        {% if course.is_visible_to_public %}
+                                            <span class="badge bg-success">{{ UI_TEXT.visible }}</span>
+                                        {% elif course.is_published %}
+                                            <span class="badge bg-warning">{{ UI_TEXT.publication_requested }}</span>
                                         {% else %}
-                                            <span class="badge bg-secondary">{{ UI_TEXT.draft }}</span>
+                                            <span class="badge bg-secondary">{{ UI_TEXT.hidden }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if course.review_status == 'published' %}
+                                            <span class="badge bg-success">{{ UI_TEXT.approved }}</span>
+                                        {% elif course.review_status == 'pending' %}
+                                            <span class="badge bg-warning">{{ UI_TEXT.in_review }}</span>
+                                        {% elif course.review_status == 'rejected' %}
+                                            <span class="badge bg-danger">{{ UI_TEXT.needs_changes }}</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ UI_TEXT.not_submitted }}</span>
                                         {% endif %}
                                     </td>
                                     <td>{{ course.updated_at|date:"Y-m-d H:i" }}</td>
@@ -152,7 +167,7 @@
                                 </tr>
                             {% empty %}
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">{{ UI_TEXT.no_notebooks }}</td>
+                                    <td colspan="6" class="text-center text-muted py-4">{{ UI_TEXT.no_notebooks }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

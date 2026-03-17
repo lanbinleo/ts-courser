@@ -60,6 +60,8 @@ class ProgressSecurityTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['code'], 0)
+        uploaded_url = next(iter(response.json()['data']['succMap'].values()))
+        self.assertTrue(uploaded_url.startswith('/media/'))
 
     def test_image_upload_endpoint_rejects_non_images(self):
         self.client.force_login(self.owner)

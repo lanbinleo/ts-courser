@@ -75,7 +75,23 @@ class CreatorCenterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '提交申请')
+        self.assertContains(response, '最低字数')
         self.assertNotContains(response, 'Owner Notebook')
+
+    def test_rejected_creator_application_shows_review_note(self):
+        CreatorApplication.objects.create(
+            user=self.reader,
+            statement='I want to help with chemistry notes for the next exam season.',
+            status='rejected',
+            review_note='Please explain what subjects you want to cover first.',
+        )
+        self.reader.creator_access_status = 'rejected'
+        self.reader.save(update_fields=['creator_access_status'])
+        self.client.force_login(self.reader)
+
+        response = self.client.get(reverse('creator:dashboard'))
+
+        self.assertContains(response, 'Please explain what subjects you want to cover first.')
 
     def test_creator_application_submission_sets_pending_status(self):
         self.client.force_login(self.reader)
@@ -91,7 +107,7 @@ class CreatorCenterTests(TestCase):
         self.assertEqual(self.reader.creator_access_status, 'pending')
         self.assertEqual(application.status, 'pending')
 
-    def test_approved_creator_can_create_notebook_but_requires_review_by_default(self):
+    def test_approved_creator_creates_hidden_notebook_by_default(self):
         self.client.force_login(self.other_user)
 
         response = self.client.post(
@@ -104,8 +120,25 @@ class CreatorCenterTests(TestCase):
 
         created = Course.objects.get(title='Fresh Notebook')
         self.assertEqual(created.creator, self.other_user)
-        self.assertEqual(created.review_status, 'pending')
+        self.assertFalse(created.is_published)
+        self.assertEqual(created.review_status, 'draft')
         self.assertRedirects(response, reverse('creator:notebook_edit', args=[created.id]))
+
+    def test_publish_requested_notebook_enters_review(self):
+        self.client.force_login(self.other_user)
+
+        self.client.post(
+            reverse('creator:notebook_create'),
+            {
+                'title': 'Ready Notebook',
+                'description': 'Prepared for publication',
+                'publish_requested': 'on',
+            },
+        )
+
+        created = Course.objects.get(title='Ready Notebook')
+        self.assertTrue(created.is_published)
+        self.assertEqual(created.review_status, 'pending')
 
     def test_user_cannot_edit_someone_elses_notebook(self):
         self.client.force_login(self.other_user)
@@ -181,7 +214,7 @@ class CreatorCenterTests(TestCase):
         self.assertEqual(draft.info_page_content, 'draft content')
         self.assertEqual(draft.review_status, 'draft')
 
-    def test_submit_review_publishes_immediately_for_trusted_creator(self):
+    def test_publish_publishes_immediately_for_trusted_creator(self):
         self.owner.is_trusted_creator = True
         self.owner.save(update_fields=['is_trusted_creator'])
         section = Section.objects.create(course=self.owner_course, title='Week 1', order=0)
@@ -201,7 +234,7 @@ class CreatorCenterTests(TestCase):
                 'type': 'material',
                 'order': 0,
                 'info_page_content': 'published content',
-                'action': 'submit_review',
+                'action': 'publish',
             },
         )
 

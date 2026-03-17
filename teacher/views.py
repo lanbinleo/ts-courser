@@ -107,17 +107,6 @@ def should_require_review(user, config):
     return config.review_required_for_untrusted and user.requires_review
 
 
-def prepare_course_review_state(course, user, config):
-    now = timezone.now()
-    if should_require_review(user, config):
-        course.mark_pending()
-        course.submitted_at = now
-    else:
-        course.mark_published()
-        course.reviewed_at = now
-        course.review_note = ""
-
-
 def get_or_create_note_draft(episode):
     return NoteDraft.objects.get_or_create(
         episode=episode,
@@ -150,8 +139,61 @@ def apply_draft_to_episode(draft, *, review_note="", reviewed_at=None):
     return episode
 
 
+def draft_has_unpublished_changes(episode, draft):
+    return any(
+        [
+            episode.title != draft.title,
+            episode.type != draft.type,
+            episode.order != draft.order,
+            (episode.info_page_content or "") != (draft.info_page_content or ""),
+            episode.review_status != "published",
+        ]
+    )
+
+
 def episode_has_public_content(episode):
     return bool(episode.info_page_content or episode.content_pdf or episode.answer_pdf)
+
+
+def update_course_publication(course, *, user, config, publish_requested):
+    now = timezone.now()
+
+    if not publish_requested:
+        course.mark_draft()
+        course.submitted_at = None
+        course.reviewed_at = None
+        course.review_note = ""
+        return
+
+    course.is_published = True
+    course.review_note = ""
+    course.submitted_at = now
+
+    if should_require_review(user, config):
+        course.review_status = "pending"
+    else:
+        course.review_status = "published"
+        course.reviewed_at = now
+
+
+def queue_course_note_reviews(course, *, user, config):
+    episodes = Episode.objects.filter(section__course=course).select_related("draft")
+    for episode in episodes:
+        draft = get_or_create_note_draft(episode)
+        if not draft_has_unpublished_changes(episode, draft):
+            continue
+
+        if should_require_review(user, config):
+            draft.review_status = "pending"
+            draft.review_note = ""
+            draft.save(update_fields=["review_status", "review_note", "updated_at"])
+            if not episode_has_public_content(episode):
+                episode.review_status = "pending"
+                episode.review_note = ""
+                episode.submitted_at = timezone.now()
+                episode.save(update_fields=["review_status", "review_note", "submitted_at", "updated_at"])
+        else:
+            apply_draft_to_episode(draft, reviewed_at=timezone.now())
 
 
 def build_note_suggestions(course, current_episode_id):
@@ -184,7 +226,10 @@ def course_list(request):
         "courses": courses.order_by("-updated_at"),
         "config": config,
         "latest_application": latest_application,
-        "pending_course_reviews": Course.objects.filter(review_status="pending").count() if request.user.is_admin else 0,
+        "creator_application_min_length": 20,
+        "pending_course_reviews": Course.objects.filter(is_published=True, review_status="pending").count()
+        if request.user.is_admin
+        else 0,
         "pending_note_reviews": NoteDraft.objects.filter(review_status="pending").count() if request.user.is_admin else 0,
         "pending_creator_applications": CreatorApplication.objects.filter(status="pending").count()
         if request.user.is_admin
@@ -205,7 +250,7 @@ def creator_application_submit(request):
 
     statement = request.POST.get("statement", "").strip()
     if len(statement) < 20:
-        messages.error(request, "Please provide a short statement about how you plan to contribute.")
+        messages.error(request, "Please provide at least 20 characters so we can understand your plan.")
         return redirect("creator:dashboard")
 
     latest_application = request.user.creator_applications.first()
@@ -230,7 +275,7 @@ def admin_dashboard(request):
     context = {
         "config": config,
         "pending_applications": CreatorApplication.objects.select_related("user").filter(status="pending"),
-        "pending_courses": Course.objects.select_related("creator").filter(review_status="pending"),
+        "pending_courses": Course.objects.select_related("creator").filter(is_published=True, review_status="pending"),
         "pending_drafts": NoteDraft.objects.select_related("episode__section__course", "episode__section__course__creator").filter(
             review_status="pending"
         ),
@@ -301,7 +346,7 @@ def notebook_review_action(request, course_id):
         course.mark_published()
     elif action == "reject":
         course.review_status = "rejected"
-        course.is_published = False
+        course.is_published = True
     else:
         messages.error(request, "Unknown notebook review action.")
         return redirect("creator:admin_dashboard")
@@ -330,10 +375,6 @@ def note_review_action(request, draft_id):
 
     if action == "approve":
         apply_draft_to_episode(draft, review_note=review_note, reviewed_at=now)
-        if episode.course.review_status != "published":
-            episode.course.mark_published()
-            episode.course.reviewed_at = now
-            episode.course.save(update_fields=["review_status", "is_published", "reviewed_at"])
     elif action == "reject":
         draft.review_status = "rejected"
         draft.review_note = review_note
@@ -395,12 +436,18 @@ def course_create(request):
             messages.error(request, "Title and description are required.")
             return redirect("creator:notebook_create")
 
+        publish_requested = request.POST.get("publish_requested") == "on"
         course = Course(
             title=title,
             description=description,
             creator=request.user,
         )
-        prepare_course_review_state(course, request.user, config)
+        update_course_publication(
+            course,
+            user=request.user,
+            config=config,
+            publish_requested=publish_requested,
+        )
         course.save()
 
         if "thumbnail" in request.FILES:
@@ -420,10 +467,15 @@ def course_create(request):
         if tag_ids:
             course.tags.set(Tag.objects.filter(id__in=tag_ids))
 
+        if publish_requested:
+            queue_course_note_reviews(course, user=request.user, config=config)
+
         if course.review_status == "pending":
-            messages.success(request, f'Notebook "{course.title}" created and submitted for review.')
+            messages.success(request, f'Notebook "{course.title}" has been saved and publication was requested.')
+        elif course.review_status == "published":
+            messages.success(request, f'Notebook "{course.title}" is now visible in the library.')
         else:
-            messages.success(request, f'Notebook "{course.title}" created successfully.')
+            messages.success(request, f'Notebook "{course.title}" was created as a hidden draft.')
         return redirect("creator:notebook_edit", course_id=course.id)
 
     return render(
@@ -452,6 +504,7 @@ def course_edit(request, course_id):
         course.title = request.POST.get("title", course.title).strip() or course.title
         course.description = request.POST.get("description", course.description).strip() or course.description
         tag_ids = request.POST.getlist("tags")
+        publish_requested = request.POST.get("publish_requested") == "on"
 
         if "thumbnail" in request.FILES:
             if not request.user.can_upload_files or not config.uploads_enabled:
@@ -466,14 +519,23 @@ def course_edit(request, course_id):
                 return redirect("creator:notebook_edit", course_id=course.id)
             course.thumbnail = request.FILES["thumbnail"]
 
-        prepare_course_review_state(course, request.user, config)
+        update_course_publication(
+            course,
+            user=request.user,
+            config=config,
+            publish_requested=publish_requested,
+        )
         course.save()
         course.tags.set(Tag.objects.filter(id__in=tag_ids))
+        if publish_requested:
+            queue_course_note_reviews(course, user=request.user, config=config)
 
         if course.review_status == "pending":
-            messages.success(request, "Notebook changes saved and submitted for review.")
+            messages.success(request, "Notebook changes were saved and publication was requested.")
+        elif course.review_status == "published":
+            messages.success(request, "Notebook changes were saved and are visible in the library.")
         else:
-            messages.success(request, "Notebook updated successfully.")
+            messages.success(request, "Notebook changes were saved as a hidden draft.")
         return redirect("creator:notebook_edit", course_id=course.id)
 
     sections = Section.objects.filter(course=course).prefetch_related(
@@ -597,7 +659,7 @@ def episode_edit(request, episode_id):
         draft.review_note = ""
         draft.save()
 
-        if action == "submit_review":
+        if action == "publish":
             if should_require_review(request.user, config):
                 draft.review_status = "pending"
                 draft.save(update_fields=["review_status", "updated_at"])
@@ -608,15 +670,10 @@ def episode_edit(request, episode_id):
                     episode.save(update_fields=["submitted_at", "review_status", "review_note", "updated_at"])
                 else:
                     episode.save(update_fields=["submitted_at", "updated_at"])
-                messages.success(request, "Draft submitted for review.")
+                messages.success(request, "Publication was requested for this note.")
             else:
                 apply_draft_to_episode(draft, reviewed_at=timezone.now())
-                messages.success(request, "Note published successfully.")
-            return redirect("creator:note_edit", episode_id=episode.id)
-
-        if action == "save_changes":
-            apply_draft_to_episode(draft, reviewed_at=timezone.now())
-            messages.success(request, "Changes saved and published.")
+                messages.success(request, "Note is now visible inside the notebook.")
             return redirect("creator:note_edit", episode_id=episode.id)
 
         messages.success(request, "Draft saved.")
@@ -750,6 +807,6 @@ def draft_image_upload(request):
         ext = os.path.splitext(uploaded_file.name)[1].lower()
         file_path = os.path.join("vditor_uploads", f"{uuid.uuid4()}{ext}")
         saved_path = default_storage.save(file_path, uploaded_file)
-        success_files[uploaded_file.name] = request.build_absolute_uri(settings.MEDIA_URL + saved_path)
+        success_files[uploaded_file.name] = f"{settings.MEDIA_URL}{saved_path}"
 
     return JsonResponse({"code": 0, "data": {"succMap": success_files}})

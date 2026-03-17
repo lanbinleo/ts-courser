@@ -53,6 +53,14 @@
                     {{ UI_TEXT.review_flow_help }}
                 </div>
 
+                <div class="mb-3">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="publishRequested" name="publish_requested">
+                        <label class="form-check-label" for="publishRequested">{{ UI_TEXT.make_notebook_visible }}</label>
+                    </div>
+                    <div class="form-text">{{ UI_TEXT.make_notebook_visible_help }}</div>
+                </div>
+
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-check-circle"></i> {{ UI_TEXT.create_notebook }}

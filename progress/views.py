@@ -118,7 +118,7 @@ def vditor_upload(request):
 
         # Save file
         saved_path = default_storage.save(file_path, uploaded_file)
-        file_url = request.build_absolute_uri(settings.MEDIA_URL + saved_path)
+        file_url = f"{settings.MEDIA_URL}{saved_path}"
 
         success_files.append(file_url)
 
@@ -143,7 +143,7 @@ def enroll_course(request):
         return JsonResponse({'success': False, 'error': 'Course ID required'})
 
     try:
-        course = Course.objects.get(id=course_id, review_status='published')
+        course = Course.objects.get(id=course_id, is_published=True, review_status='published')
 
         # Check if already enrolled
         enrollment, created = CourseEnrollment.objects.get_or_create(

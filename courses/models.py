@@ -104,8 +104,20 @@ class Course(models.Model):
     def can_edit(self, user):
         return bool(user.is_authenticated and (user.is_admin or self.creator_id == user.id))
 
+    @property
+    def is_visible_to_public(self):
+        return self.is_published and self.review_status == 'published'
+
+    @property
+    def publication_state(self):
+        if self.is_visible_to_public:
+            return 'visible'
+        if self.is_published:
+            return 'requested'
+        return 'hidden'
+
     def can_view(self, user):
-        return self.review_status == 'published' or self.can_edit(user)
+        return self.is_visible_to_public or self.can_edit(user)
 
     def mark_published(self):
         self.review_status = 'published'
@@ -113,7 +125,7 @@ class Course(models.Model):
 
     def mark_pending(self):
         self.review_status = 'pending'
-        self.is_published = False
+        self.is_published = True
 
     def mark_draft(self):
         self.review_status = 'draft'

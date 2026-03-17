@@ -153,13 +153,13 @@
                 <div class="col-lg-3">
                     <div class="text-muted small mb-1">{{ UI_TEXT.status }}</div>
                     {% if draft.review_status == 'pending' %}
-                        <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
+                        <span class="badge bg-warning">{{ UI_TEXT.publication_requested }}</span>
                     {% elif draft.review_status == 'rejected' or episode.review_status == 'rejected' %}
-                        <span class="badge bg-danger">{{ UI_TEXT.rejected }}</span>
+                        <span class="badge bg-danger">{{ UI_TEXT.publication_needs_changes }}</span>
                     {% elif episode.review_status == 'published' %}
-                        <span class="badge bg-success">{{ UI_TEXT.published }}</span>
+                        <span class="badge bg-success">{{ UI_TEXT.visible }}</span>
                     {% else %}
-                        <span class="badge bg-secondary">{{ UI_TEXT.draft }}</span>
+                        <span class="badge bg-secondary">{{ UI_TEXT.hidden_draft }}</span>
                     {% endif %}
                 </div>
             </div>
@@ -211,19 +211,10 @@
             <button type="submit" class="btn btn-secondary editor-submit" data-action="save_draft">
                 <i class="bi bi-file-earmark"></i> {{ UI_TEXT.save_draft }}
             </button>
-            <button type="submit" class="btn btn-primary editor-submit" data-action="submit_review">
+            <button type="submit" class="btn btn-primary editor-submit" data-action="publish">
                 <i class="bi bi-send"></i>
-                {% if user.requires_review %}
-                    {{ UI_TEXT.submit_for_review }}
-                {% else %}
-                    {{ UI_TEXT.publish_now }}
-                {% endif %}
+                {{ UI_TEXT.publish }}
             </button>
-            {% if user.is_admin or user.is_trusted_creator %}
-                <button type="submit" class="btn btn-outline-primary editor-submit" data-action="save_changes">
-                    <i class="bi bi-check-circle"></i> {{ UI_TEXT.save_changes }}
-                </button>
-            {% endif %}
             <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-outline-secondary">{{ UI_TEXT.back_to_notebook }}</a>
             <a href="{% url 'courses:learning_interface_episode' course.id episode.id %}" class="btn btn-outline-primary" target="_blank">{{ UI_TEXT.preview_reader }}</a>
         </div>
@@ -433,7 +424,7 @@ imageUploadInput.addEventListener('change', async (event) => {
             uploadUrl: '{% url "progress:vditor_upload" %}',
             csrfToken,
         });
-        TSNoteMarkdown.insertAtCursor(mdEditor, `![Image](${imageUrl})`);
+        TSNoteMarkdown.insertAtCursor(mdEditor, `![Image](${TSNoteMarkdown.toTildeUrl(imageUrl)})`);
     } catch (error) {
         console.error(error);
         alert('{{ UI_TEXT.image_upload_failed|escapejs }}');

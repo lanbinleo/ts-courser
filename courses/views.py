@@ -24,7 +24,7 @@ def get_editable_course_or_404(request, course_id):
 @login_required
 def course_list(request):
     """Display all published notebooks with optional tag filtering."""
-    courses = Course.objects.filter(review_status='published').prefetch_related('tags')
+    courses = Course.objects.filter(is_published=True, review_status='published').prefetch_related('tags')
 
     # Tag filtering
     track_filter = request.GET.get('track')

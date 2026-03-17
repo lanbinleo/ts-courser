@@ -16,6 +16,43 @@
         return html;
     }
 
+    function resolveTildePath(value, baseUrl) {
+        if (!value || value[0] !== '~') {
+            return value;
+        }
+        const resolvedBase = (baseUrl || window.location.origin).replace(/\/$/, '');
+        const relativePath = value.slice(1);
+        if (!relativePath.startsWith('/')) {
+            return `${resolvedBase}/${relativePath}`;
+        }
+        return `${resolvedBase}${relativePath}`;
+    }
+
+    function resolveTildePathsInSource(source, baseUrl) {
+        return source.replace(/\((~[^)\s]+)\)/g, (_, path) => `(${resolveTildePath(path, baseUrl)})`);
+    }
+
+    function toTildeUrl(value) {
+        if (!value) {
+            return value;
+        }
+
+        if (value.startsWith('~/') || value === '~') {
+            return value;
+        }
+
+        if (value.startsWith('/')) {
+            return `~${value}`;
+        }
+
+        try {
+            const absolute = new URL(value, window.location.origin);
+            return `${'~'}${absolute.pathname}${absolute.search}${absolute.hash}`;
+        } catch (error) {
+            return value;
+        }
+    }
+
     function buildInlineRevealHtml(content, variant, labels) {
         const buttonLabel = variant === 'cloze' ? labels.showBlank : labels.showAnswer;
         const revealLabel = variant === 'cloze' ? labels.blank : labels.answer;
@@ -41,6 +78,7 @@
             hideBlank: options.labels?.hideBlank || 'Hide Blank',
         };
         let safeSource = options.sourceIsEscaped ? source : escapeHtml(source);
+        safeSource = resolveTildePathsInSource(safeSource, options.baseUrl);
         const replacements = [];
         let inlineIndex = 0;
         let blockIndex = 0;
@@ -158,7 +196,7 @@
 
             try {
                 const imageUrl = await uploadImage(file, options);
-                insertAtCursor(textarea, `![Pasted image](${imageUrl})`);
+                insertAtCursor(textarea, `![Pasted image](${toTildeUrl(imageUrl)})`);
             } catch (error) {
                 console.error(error);
                 alert(options.messages.uploadFailed);
@@ -269,6 +307,7 @@
         bindRevealToggles,
         insertAtCursor,
         uploadImage,
+        toTildeUrl,
         attachPasteUpload,
         attachMentionMenu,
     };

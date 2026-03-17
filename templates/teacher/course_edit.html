@@ -26,6 +26,12 @@
     min-width: 96px;
     text-align: center;
 }
+
+.thumbnail-preview {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+}
 </style>
 {% endblock %}
 
@@ -58,7 +64,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="thumbnail">{{ UI_TEXT.cover_image }}</label>
                             {% if course.thumbnail %}
-                                <img src="{{ course.thumbnail.url }}" class="img-fluid border mb-2" alt="{{ course.title }}">
+                                <img src="{{ course.thumbnail.url }}" class="img-fluid border mb-2 thumbnail-preview" alt="{{ course.title }}">
                             {% endif %}
                             <input class="form-control" id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
                         </div>
@@ -78,15 +84,32 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <div class="text-muted small mb-1">{{ UI_TEXT.status }}</div>
-                            {% if course.review_status == 'published' %}
-                                <span class="badge bg-success status-pill">{{ UI_TEXT.published }}</span>
-                            {% elif course.review_status == 'pending' %}
-                                <span class="badge bg-warning status-pill">{{ UI_TEXT.pending_review }}</span>
-                            {% elif course.review_status == 'rejected' %}
-                                <span class="badge bg-danger status-pill">{{ UI_TEXT.rejected }}</span>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="publishRequested" name="publish_requested" {% if course.is_published %}checked{% endif %}>
+                                <label class="form-check-label" for="publishRequested">{{ UI_TEXT.make_notebook_visible }}</label>
+                            </div>
+                            <div class="form-text">{{ UI_TEXT.make_notebook_visible_help }}</div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="text-muted small mb-1">{{ UI_TEXT.visibility }}</div>
+                            {% if course.is_visible_to_public %}
+                                <span class="badge bg-success status-pill">{{ UI_TEXT.visible }}</span>
+                            {% elif course.is_published %}
+                                <span class="badge bg-warning status-pill">{{ UI_TEXT.publication_requested }}</span>
                             {% else %}
-                                <span class="badge bg-secondary status-pill">{{ UI_TEXT.draft }}</span>
+                                <span class="badge bg-secondary status-pill">{{ UI_TEXT.hidden }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="mb-3">
+                            <div class="text-muted small mb-1">{{ UI_TEXT.review }}</div>
+                            {% if course.review_status == 'published' %}
+                                <span class="badge bg-success status-pill">{{ UI_TEXT.approved }}</span>
+                            {% elif course.review_status == 'pending' %}
+                                <span class="badge bg-warning status-pill">{{ UI_TEXT.in_review }}</span>
+                            {% elif course.review_status == 'rejected' %}
+                                <span class="badge bg-danger status-pill">{{ UI_TEXT.needs_changes }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary status-pill">{{ UI_TEXT.not_submitted }}</span>
                             {% endif %}
                         </div>
                         {% if course.review_note %}
@@ -144,13 +167,13 @@
                                         {% endif %}
                                         <span>{{ episode.title }}</span>
                                         {% if episode.review_status == 'published' %}
-                                            <span class="badge bg-success">{{ UI_TEXT.published }}</span>
+                                            <span class="badge bg-success">{{ UI_TEXT.visible }}</span>
                                         {% elif episode.draft.review_status == 'pending' %}
-                                            <span class="badge bg-warning">{{ UI_TEXT.pending_review }}</span>
+                                            <span class="badge bg-warning">{{ UI_TEXT.publication_requested }}</span>
                                         {% elif episode.review_status == 'rejected' or episode.draft.review_status == 'rejected' %}
-                                            <span class="badge bg-danger">{{ UI_TEXT.rejected }}</span>
+                                            <span class="badge bg-danger">{{ UI_TEXT.needs_changes }}</span>
                                         {% else %}
-                                            <span class="badge bg-secondary">{{ UI_TEXT.draft }}</span>
+                                            <span class="badge bg-secondary">{{ UI_TEXT.hidden_draft }}</span>
                                         {% endif %}
                                     </div>
                                     <a href="{% url 'creator:note_edit' episode.id %}" class="btn btn-sm btn-outline-primary">
