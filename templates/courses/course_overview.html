@@ -1,33 +1,24 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ course.title }} - Overview{% endblock %}
+{% block title %}{{ course.title }} - Notebook{% endblock %}
 
 {% block content %}
 <div class="container my-5">
-    <!-- Course Header -->
     <div class="row mb-4">
         <div class="col-lg-8">
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb">
-                    <li class="breadcrumb-item"><a href="{% url 'courses:course_list' %}">Courses</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'courses:course_list' %}">Notebook Library</a></li>
                     <li class="breadcrumb-item active">{{ course.title }}</li>
                 </ol>
             </nav>
 
             <div class="d-flex align-items-center mb-3">
                 <h1 class="display-5 mb-0">{{ course.title }}</h1>
-                {% if user.is_student %}
-                    <button type="button"
-                            class="btn ms-3 enroll-toggle-btn"
-                            id="enrollBtn"
-                            data-course-id="{{ course.id }}"
-                            data-enrolled="{{ is_enrolled|yesno:'true,false' }}"
-                            style="{% if is_enrolled %}background-color: var(--warning-color); border-color: var(--warning-color);{% else %}background-color: transparent; border: 2px solid var(--primary-color); color: var(--primary-color);{% endif %}">
-                        <i class="bi {% if is_enrolled %}bi-star-fill{% else %}bi-star{% endif %}"></i>
-                        <span class="d-none d-md-inline ms-1">
-                            {% if is_enrolled %}Enrolled{% else %}Enroll{% endif %}
-                        </span>
-                    </button>
+                {% if can_edit %}
+                    <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-outline-primary ms-3">
+                        <i class="bi bi-pencil"></i> Manage Notebook
+                    </a>
                 {% endif %}
             </div>
             <p class="lead">{{ course.description }}</p>
@@ -39,7 +30,7 @@
             </div>
 
             <p class="text-muted">
-                <i class="bi bi-person"></i> Created by {{ course.creator.username }}
+                <i class="bi bi-person"></i> Shared by {{ course.creator.get_display_name }}
             </p>
         </div>
 
@@ -50,29 +41,35 @@
         </div>
     </div>
 
-    <!-- Progress Card -->
     <div class="card bg-light mb-4">
         <div class="card-body">
-            <h5 class="card-title"><i class="bi bi-graph-up"></i> Your Progress</h5>
-            <div class="progress mb-3" style="height: 30px;">
-                <div class="progress-bar" role="progressbar"
-                     style="width: {{ progress_percentage }}%;"
-                     aria-valuenow="{{ progress_percentage }}"
-                     aria-valuemin="0"
-                     aria-valuemax="100">
-                    {{ progress_percentage }}%
+            <h5 class="card-title"><i class="bi bi-journal-text"></i> Notebook Summary</h5>
+            <div class="row text-center">
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
+                        <div class="fs-3 fw-bold">{{ total_sections }}</div>
+                        <div class="text-muted">Sections</div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
+                        <div class="fs-3 fw-bold">{{ total_episodes }}</div>
+                        <div class="text-muted">Notes</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
+                        <div class="fs-6 fw-bold">{{ course.updated_at|date:"Y-m-d H:i" }}</div>
+                        <div class="text-muted">Last Updated</div>
+                    </div>
                 </div>
             </div>
-            <p class="mb-0">
-                <strong>{{ read_episodes }}</strong> of <strong>{{ total_episodes }}</strong> episodes completed
-            </p>
         </div>
     </div>
 
-    <!-- Course Sections -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-primary text-white">
-            <h5 class="mb-0"><i class="bi bi-list-ul"></i> Course Content</h5>
+            <h5 class="mb-0"><i class="bi bi-list-ul"></i> Notebook Structure</h5>
         </div>
         <div class="list-group list-group-flush">
             {% for section in course.sections.all %}
@@ -81,15 +78,11 @@
                     <ul class="list-unstyled ms-3">
                         {% for episode in section.episodes.all %}
                             <li class="mb-1">
-                                {% if episode.type == 'material' %}
-                                    <i class="bi bi-file-text text-primary"></i>
-                                {% else %}
-                                    <i class="bi bi-question-circle text-success"></i>
-                                {% endif %}
+                                <i class="bi bi-file-text text-primary"></i>
                                 {{ episode.title }}
                             </li>
                         {% empty %}
-                            <li class="text-muted">No episodes yet</li>
+                            <li class="text-muted">No notes yet</li>
                         {% endfor %}
                     </ul>
                 </div>
@@ -101,81 +94,28 @@
         </div>
     </div>
 
-    <!-- Start Learning Button -->
+    {% if recent_notes %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-clock-history"></i> Recently Updated Notes</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for episode in recent_notes %}
+                    <a href="{% url 'courses:learning_interface_episode' course.id episode.id %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span>{{ episode.title }}</span>
+                            <small class="text-muted">{{ episode.updated_at|date:"Y-m-d H:i" }}</small>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
     <div class="text-center">
         <a href="{% url 'courses:learning_interface' course.id %}" class="btn btn-success btn-lg">
-            <i class="bi bi-play-circle"></i>
-            {% if progress.current_episode %}
-                Continue Learning
-            {% else %}
-                Start Learning
-            {% endif %}
+            <i class="bi bi-book"></i> Open Notebook
         </a>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    const enrollBtn = document.getElementById('enrollBtn');
-
-    if (enrollBtn) {
-        enrollBtn.addEventListener('click', async function() {
-            const courseId = this.getAttribute('data-course-id');
-            const isEnrolled = this.getAttribute('data-enrolled') === 'true';
-
-            try {
-                const formData = new FormData();
-                formData.append('course_id', courseId);
-
-                const csrfToken = '{{ csrf_token }}';
-                const endpoint = isEnrolled ? '{% url "progress:unenroll_course" %}' : '{% url "progress:enroll_course" %}';
-
-                const response = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRFToken': csrfToken
-                    },
-                    body: formData
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    // Toggle button state
-                    const newEnrolled = data.enrolled;
-                    this.setAttribute('data-enrolled', newEnrolled);
-
-                    // Update button appearance
-                    const icon = this.querySelector('i');
-                    const text = this.querySelector('span');
-
-                    if (newEnrolled) {
-                        this.style.backgroundColor = 'var(--warning-color)';
-                        this.style.borderColor = 'var(--warning-color)';
-                        this.style.color = 'white';
-                        icon.classList.remove('bi-star');
-                        icon.classList.add('bi-star-fill');
-                        if (text) text.textContent = 'Enrolled';
-                    } else {
-                        this.style.backgroundColor = 'transparent';
-                        this.style.border = '2px solid var(--primary-color)';
-                        this.style.color = 'var(--primary-color)';
-                        icon.classList.remove('bi-star-fill');
-                        icon.classList.add('bi-star');
-                        if (text) text.textContent = 'Enroll';
-                    }
-
-                    // Optional: Show success message
-                    console.log(data.message);
-                } else {
-                    alert('Error: ' + (data.error || 'Failed to update enrollment status'));
-                }
-            } catch (error) {
-                console.error('Error:', error);
-                alert('An error occurred. Please try again.');
-            }
-        });
-    }
-</script>
 {% endblock %}

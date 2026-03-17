@@ -3,16 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}TS-Courser{% endblock %}</title>
+    <title>{% block title %}TS Notes{% endblock %}</title>
 
-    <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 
-    <!-- Theme Initialization (prevent flash) -->
     <script>
-        // Execute immediately to prevent flash of wrong theme
         (function() {
             const savedTheme = localStorage.getItem('theme') || 'light';
             document.documentElement.setAttribute('data-theme', savedTheme);
@@ -22,13 +18,11 @@
 
     {% block extra_css %}{% endblock %}
     <style>
-        /* CSS Variables for Theme System */
         :root {
-            /* Purple Theme Colors - Light Mode */
-            --primary-color: #883890;
-            --primary-hover: #6d2d73;
-            --primary-light: #a855b8;
-            --primary-pale: #f3e8f5;
+            --primary-color: #14532d;
+            --primary-hover: #166534;
+            --primary-light: #4d7c0f;
+            --primary-pale: #ecfccb;
 
             --bg-primary: #ffffff;
             --bg-secondary: #f8f9fa;
@@ -48,11 +42,10 @@
         }
 
         [data-theme="dark"] {
-            /* Purple Theme Colors - Dark Mode */
-            --primary-color: #a855b8;
-            --primary-hover: #c084cc;
-            --primary-light: #d0a3db;
-            --primary-pale: #3d2e42;
+            --primary-color: #84cc16;
+            --primary-hover: #a3e635;
+            --primary-light: #bef264;
+            --primary-pale: #365314;
 
             --bg-primary: #1a1a1a;
             --bg-secondary: #2d2d2d;
@@ -77,92 +70,110 @@
             color: var(--text-primary);
             transition: background-color 0.3s ease, color 0.3s ease;
         }
+
         body {
             display: flex;
             flex-direction: column;
         }
+
         main {
             flex: 1 0 auto;
             background-color: var(--bg-primary);
         }
+
         footer {
             flex-shrink: 0;
             background-color: var(--bg-secondary) !important;
             color: var(--text-secondary) !important;
         }
 
-        /* Override Bootstrap colors with theme variables */
         .bg-primary {
             background-color: var(--primary-color) !important;
         }
+
         .bg-light {
             background-color: var(--bg-secondary) !important;
         }
+
         .text-muted {
             color: var(--text-muted) !important;
         }
+
         .border {
             border-color: var(--border-color) !important;
         }
+
         .card {
             background-color: var(--bg-secondary);
             color: var(--text-primary);
             border-color: var(--border-color);
         }
+
         .table {
             color: var(--text-primary);
         }
+
         .table-light {
             background-color: var(--bg-tertiary) !important;
             color: var(--text-primary) !important;
         }
+
         .table-hover tbody tr:hover {
             background-color: var(--bg-tertiary);
         }
+
         .btn-primary {
             background-color: var(--primary-color);
             border-color: var(--primary-color);
         }
+
         .btn-primary:hover {
             background-color: var(--primary-hover);
             border-color: var(--primary-hover);
         }
+
         .btn-outline-primary {
             color: var(--primary-color);
             border-color: var(--primary-color);
         }
+
         .btn-outline-primary:hover {
             background-color: var(--primary-color);
             border-color: var(--primary-color);
             color: white;
         }
+
         .alert {
             background-color: var(--bg-tertiary);
             border-color: var(--border-color);
             color: var(--text-primary);
         }
+
         .dropdown-menu {
             background-color: var(--bg-secondary);
             border-color: var(--border-color);
         }
+
         .dropdown-item {
             color: var(--text-primary);
         }
+
         .dropdown-item:hover {
             background-color: var(--bg-tertiary);
         }
+
         .form-control, .form-select {
             background-color: var(--bg-secondary);
             color: var(--text-primary);
             border-color: var(--border-color);
         }
+
         .form-control:focus, .form-select:focus {
             background-color: var(--bg-secondary);
             color: var(--text-primary);
             border-color: var(--primary-color);
         }
 
-        /* Theme Toggle Button */
         .theme-toggle {
             background: none;
             border: none;
@@ -173,93 +184,102 @@
             margin-left: 0.5rem;
             transition: transform 0.2s;
         }
+
         .theme-toggle:hover {
             transform: scale(1.1);
         }
 
-        /* Additional Bootstrap overrides */
         .progress-bar {
             background-color: var(--primary-color) !important;
         }
+
         .breadcrumb {
             background-color: transparent;
         }
+
         .breadcrumb-item a {
             color: var(--primary-color);
             text-decoration: none;
         }
+
         .breadcrumb-item a:hover {
             color: var(--primary-hover);
             text-decoration: underline;
         }
+
         .breadcrumb-item.active {
             color: var(--text-secondary);
         }
+
         .modal-content {
             background-color: var(--bg-secondary);
             color: var(--text-primary);
         }
+
         .modal-header, .modal-footer {
             border-color: var(--border-color);
         }
+
         .btn-close {
             filter: var(--bs-btn-close-filter, invert(1) grayscale(100%) brightness(200%));
         }
+
         [data-theme="light"] .btn-close {
             filter: none;
         }
 
-        /* Links */
         a {
             color: var(--primary-color);
         }
+
         a:hover {
             color: var(--primary-hover);
         }
 
-        /* Nav links */
         .nav-link {
             color: var(--text-primary);
         }
+
         .nav-link:hover {
             color: var(--primary-color);
         }
+
         .navbar-dark .nav-link {
             color: rgba(255,255,255,.85);
         }
+
         .navbar-dark .nav-link:hover {
             color: white;
         }
 
-        /* List groups */
         .list-group-item-action:hover {
             background-color: var(--bg-tertiary);
         }
 
-        /* Better form focus states */
         .form-control:focus, .form-select:focus, .form-check-input:focus {
-            box-shadow: 0 0 0 0.25rem rgba(136, 56, 144, 0.25);
+            box-shadow: 0 0 0 0.25rem rgba(20, 83, 45, 0.25);
         }
 
-        /* Button secondary for dark mode */
         .btn-secondary {
             background-color: var(--text-secondary);
             border-color: var(--text-secondary);
         }
+
         .btn-secondary:hover {
             background-color: var(--text-primary);
             border-color: var(--text-primary);
         }
 
-        /* Success/warning/info button adjustments */
         .btn-success {
             background-color: var(--success-color);
             border-color: var(--success-color);
         }
+
         .btn-warning {
             background-color: var(--warning-color);
             border-color: var(--warning-color);
         }
+
         .btn-info {
             background-color: var(--info-color);
             border-color: var(--info-color);
@@ -267,11 +287,10 @@
     </style>
 </head>
 <body>
-    <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
         <div class="container-fluid">
             <a class="navbar-brand" href="{% url 'courses:course_list' %}">
-                <i class="bi bi-mortarboard-fill"></i> TS-Courser
+                <i class="bi bi-journal-richtext"></i> TS Notes
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
@@ -281,23 +300,14 @@
                     {% if user.is_authenticated %}
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'courses:course_list' %}">
-                                <i class="bi bi-book"></i> Courses
+                                <i class="bi bi-grid"></i> Notebook Library
                             </a>
                         </li>
-                        {% if user.is_student %}
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url 'progress:my_courses' %}">
-                                    <i class="bi bi-collection"></i> My Courses
-                                </a>
-                            </li>
-                        {% endif %}
-                        {% if user.is_teacher or user.is_admin %}
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url 'teacher:course_list' %}">
-                                    <i class="bi bi-pencil-square"></i> Manage Courses
-                                </a>
-                            </li>
-                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'creator:dashboard' %}">
+                                <i class="bi bi-pencil-square"></i> Creator Center
+                            </a>
+                        </li>
                         {% if user.is_admin %}
                             <li class="nav-item">
                                 <a class="nav-link" href="{% url 'admin:index' %}">
@@ -308,7 +318,6 @@
                     {% endif %}
                 </ul>
                 <ul class="navbar-nav">
-                    <!-- Theme Toggle Button -->
                     <li class="nav-item">
                         <button class="theme-toggle" id="themeToggle" title="Toggle theme">
                             <i class="bi bi-sun-fill" id="themeIcon"></i>
@@ -319,10 +328,10 @@
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
                                 <img src="{{ user.get_avatar_url }}" alt="Avatar" class="rounded-circle me-1" style="width: 28px; height: 28px; object-fit: cover;">
                                 {{ user.get_display_name }}
-                                {% if user.is_teacher %}
-                                    <span class="badge bg-success">Teacher</span>
-                                {% elif user.is_admin %}
+                                {% if user.is_admin %}
                                     <span class="badge bg-danger">Admin</span>
+                                {% else %}
+                                    <span class="badge bg-success">Creator</span>
                                 {% endif %}
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -348,7 +357,6 @@
         </div>
     </nav>
 
-    <!-- Messages -->
     {% if messages %}
         <div class="container mt-3">
             {% for message in messages %}
@@ -360,36 +368,28 @@
         </div>
     {% endif %}
 
-    <!-- Main Content -->
     <main>
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
     <footer class="bg-light text-center text-muted py-4 mt-5">
         <div class="container">
-            <p class="mb-0">TS-Courser &copy; Coding Club with ❤️ 2025  <br>Unofficial Tsinglan Learning Platform, <span id="version">v{{ VERSION }}</span></p>
+            <p class="mb-0">TS Notes &copy; Coding Club 2025<br>Campus knowledge-sharing alpha, <span id="version">v{{ VERSION }}</span></p>
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Theme Toggle Script -->
     <script>
-        // Theme toggle functionality (theme already initialized in head)
         const themeToggle = document.getElementById('themeToggle');
         const themeIcon = document.getElementById('themeIcon');
         const html = document.documentElement;
 
-        // Update icon based on current theme
         const currentTheme = html.getAttribute('data-theme');
         updateThemeIcon(currentTheme);
 
-        // Theme toggle handler
         themeToggle.addEventListener('click', () => {
-            const currentTheme = html.getAttribute('data-theme');
-            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            const activeTheme = html.getAttribute('data-theme');
+            const newTheme = activeTheme === 'light' ? 'dark' : 'light';
 
             html.setAttribute('data-theme', newTheme);
             html.setAttribute('data-bs-theme', newTheme);

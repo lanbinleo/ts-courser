@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load course_filters %}
 
-{% block title %}{{ course.title }} - Learning{% endblock %}
+{% block title %}{{ course.title }} - Notebook Reader{% endblock %}
 
 {% block extra_css %}
 <!-- PDF.js -->
@@ -200,11 +200,7 @@
                                                data-episode-id="{{ episode.id }}">
                                                 <div class="d-flex justify-content-between align-items-center">
                                                     <span>
-                                                        {% if episode.type == 'material' %}
-                                                            <i class="bi bi-file-text"></i>
-                                                        {% else %}
-                                                            <i class="bi bi-question-circle"></i>
-                                                        {% endif %}
+                                <i class="bi bi-file-text"></i>
                                                         {{ episode.title }}
                                                     </span>
                                                     {% if read_status_dict|get_item:episode.id %}
@@ -232,11 +228,7 @@
                     <div>
                         <h2>{{ current_episode.title }}</h2>
                         <p class="text-muted">
-                            {% if current_episode.type == 'material' %}
-                                <span class="badge bg-primary">Material</span>
-                            {% else %}
-                                <span class="badge bg-success">Quiz</span>
-                            {% endif %}
+                            <span class="badge bg-primary">Note</span>
                             {{ current_episode.section.title }}
                         </p>
                     </div>
@@ -252,9 +244,9 @@
                             {% endif %}
                         </button>
 
-                        {% if is_teacher %}
-                            <a href="{% url 'teacher:episode_edit' current_episode.id %}" class="btn btn-warning">
-                                <i class="bi bi-pencil"></i> Edit Episode
+                        {% if can_edit %}
+                            <a href="{% url 'creator:note_edit' current_episode.id %}" class="btn btn-warning">
+                                <i class="bi bi-pencil"></i> Edit Note
                             </a>
                         {% endif %}
                     </div>
@@ -266,13 +258,13 @@
                         <ul class="nav nav-tabs card-header-tabs" id="episodeTabs" role="tablist">
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link active" id="info-tab" data-bs-toggle="tab" data-bs-target="#info" type="button" role="tab">
-                                    <i class="bi bi-info-circle"></i> Info
+                                    <i class="bi bi-info-circle"></i> Note
                                 </button>
                             </li>
                             {% if current_episode.content_pdf %}
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="material-tab" data-bs-toggle="tab" data-bs-target="#material" type="button" role="tab">
-                                        <i class="bi bi-file-pdf"></i> Material
+                                        <i class="bi bi-file-pdf"></i> Attachment
                                     </button>
                                 </li>
                             {% endif %}
@@ -293,7 +285,7 @@
                                     <div id="markdown-content" class="markdown-body"></div>
                                 {% else %}
                                     <div class="alert alert-info">
-                                        <i class="bi bi-info-circle"></i> No info page content available for this episode.
+                                        <i class="bi bi-info-circle"></i> No markdown note content has been written yet.
                                     </div>
                                 {% endif %}
                             </div>
@@ -303,7 +295,7 @@
                                 <div class="tab-pane fade" id="material" role="tabpanel">
                                     <div class="text-center mb-3">
                                         <a href="{{ current_episode.content_pdf.url }}" target="_blank" class="btn btn-primary">
-                                            <i class="bi bi-download"></i> Download PDF
+                                            <i class="bi bi-download"></i> Download File
                                         </a>
                                         <button class="btn btn-secondary" id="prevPage">
                                             <i class="bi bi-arrow-left"></i> Previous
@@ -336,7 +328,7 @@
 
                 {% if not current_episode.info_page_content and not current_episode.content_pdf and not current_episode.answer_pdf %}
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle"></i> No content available for this episode yet.
+                        <i class="bi bi-exclamation-triangle"></i> No content is available for this note yet.
                     </div>
                 {% endif %}
 
@@ -360,10 +352,19 @@
 // CSRF token for AJAX requests
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-// Markdown rendering
+function escapeHtml(value) {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Markdown rendering with HTML escaping to prevent XSS
 {% if current_episode.info_page_content %}
 const markdownContent = `{{ current_episode.info_page_content|escapejs }}`;
-document.getElementById('markdown-content').innerHTML = marked.parse(markdownContent);
+document.getElementById('markdown-content').innerHTML = marked.parse(escapeHtml(markdownContent));
 {% endif %}
 
 // Mark as read/unread functionality

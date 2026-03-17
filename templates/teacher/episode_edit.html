@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Edit {{ episode.title }} - Teacher{% endblock %}
+{% block title %}Edit {{ episode.title }} - Creator Center{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -119,20 +119,20 @@
 <div class="container my-5">
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{% url 'teacher:course_list' %}">Manage Courses</a></li>
-            <li class="breadcrumb-item"><a href="{% url 'teacher:course_edit' course.id %}">{{ course.title }}</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'creator:dashboard' %}">Creator Center</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'creator:notebook_edit' course.id %}">{{ course.title }}</a></li>
             <li class="breadcrumb-item active">{{ episode.title }}</li>
         </ol>
     </nav>
 
-    <h1 class="mb-4"><i class="bi bi-pencil"></i> Edit Episode</h1>
+    <h1 class="mb-4"><i class="bi bi-pencil"></i> Edit Note</h1>
 
     <form method="post" enctype="multipart/form-data" id="episodeForm">
         {% csrf_token %}
 
         <div class="card mb-4">
             <div class="card-header">
-                <h5 class="mb-0">Episode Information</h5>
+                <h5 class="mb-0">Note Information</h5>
             </div>
             <div class="card-body">
                 <div class="row">
@@ -142,10 +142,10 @@
                     </div>
 
                     <div class="col-md-3 mb-3">
-                        <label for="type" class="form-label">Type *</label>
+                        <label for="type" class="form-label">Display Type *</label>
                         <select class="form-select" id="type" name="type">
-                            <option value="material" {% if episode.type == 'material' %}selected{% endif %}>Material</option>
-                            <option value="quiz" {% if episode.type == 'quiz' %}selected{% endif %}>Quiz</option>
+                            <option value="material" {% if episode.type == 'material' %}selected{% endif %}>Standard Note</option>
+                            <option value="quiz" {% if episode.type == 'quiz' %}selected{% endif %}>Reference Sheet</option>
                         </select>
                     </div>
 
@@ -160,7 +160,7 @@
         <!-- Markdown Content Editor -->
         <div class="card mb-4">
             <div class="card-header">
-                <h5 class="mb-0"><i class="bi bi-file-text"></i> Info Page Content (Markdown)</h5>
+                <h5 class="mb-0"><i class="bi bi-file-text"></i> Markdown Content</h5>
             </div>
             <div class="card-body p-0">
                 <div class="md-editor-container">
@@ -227,7 +227,7 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label for="content_pdf" class="form-label">Content PDF</label>
+                        <label for="content_pdf" class="form-label">Attachment PDF</label>
                         {% if episode.content_pdf %}
                             <div class="mb-2">
                                 <a href="{{ episode.content_pdf.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
@@ -240,7 +240,7 @@
                     </div>
 
                     <div class="col-md-6 mb-3">
-                        <label for="answer_pdf" class="form-label">Answer PDF (for quizzes)</label>
+                        <label for="answer_pdf" class="form-label">Supplement PDF</label>
                         {% if episode.answer_pdf %}
                             <div class="mb-2">
                                 <a href="{{ episode.answer_pdf.url }}" target="_blank" class="btn btn-sm btn-outline-success">
@@ -260,7 +260,7 @@
             <button type="submit" class="btn btn-primary">
                 <i class="bi bi-check-circle"></i> Save Changes
             </button>
-            <a href="{% url 'teacher:course_edit' course.id %}" class="btn btn-secondary">
+            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-secondary">
                 <i class="bi bi-x-circle"></i> Cancel
             </a>
             <a href="{% url 'courses:learning_interface_episode' course.id episode.id %}" class="btn btn-info" target="_blank">
@@ -287,13 +287,22 @@ marked.setOptions({
     gfm: true
 });
 
+function escapeHtml(value) {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 // Update preview with debounce
 let previewTimeout;
 function updatePreview() {
     clearTimeout(previewTimeout);
     previewTimeout = setTimeout(() => {
         const markdown = mdEditor.value;
-        mdPreview.innerHTML = marked.parse(markdown);
+        mdPreview.innerHTML = marked.parse(escapeHtml(markdown));
     }, 300);
 }
 

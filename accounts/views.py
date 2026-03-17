@@ -53,7 +53,7 @@ def send_verification_code(request):
 
 
 def register(request):
-    """User registration view with email verification code."""
+    """Unified user registration view with email verification code."""
     if request.method == 'POST':
         # Get form data
         email = request.POST.get('email')
@@ -61,8 +61,6 @@ def register(request):
         username = request.POST.get('username')
         password = request.POST.get('password')
         password_confirm = request.POST.get('password_confirm')
-        role = request.POST.get('role', 'student')
-
         # Validation
         if not all([email, verification_code, username, password, password_confirm]):
             messages.error(request, 'All fields are required.')
@@ -104,7 +102,7 @@ def register(request):
                 username=username,
                 email=email,
                 password=password,
-                role=role
+                role='student'
             )
             user.is_email_verified = True
             user.save()
@@ -114,13 +112,7 @@ def register(request):
             request.session.pop('verification_email', None)
             request.session.pop('code_sent_at', None)
 
-            if role == 'teacher':
-                messages.success(
-                    request,
-                    'Teacher account created! Please wait for admin verification.'
-                )
-            else:
-                messages.success(request, 'Account created successfully!')
+            messages.success(request, 'Account created successfully!')
 
             # Auto-login after registration
             login(request, user)
@@ -178,22 +170,15 @@ def profile_view(request, username=None):
     # Get favorite tags
     favorite_tags = profile_user.favorite_tags.all()
 
-    # Get enrolled courses count (if student)
-    enrolled_count = 0
-    if profile_user.is_student:
-        enrolled_count = profile_user.enrolled_courses.count()
-
-    # Get created courses count (if teacher)
-    created_count = 0
-    if profile_user.is_teacher:
-        created_count = profile_user.created_courses.filter(is_published=True).count()
+    notebook_count = profile_user.created_courses.count()
+    published_notebook_count = profile_user.created_courses.filter(is_published=True).count()
 
     context = {
         'profile_user': profile_user,
         'is_own_profile': is_own_profile,
         'favorite_tags': favorite_tags,
-        'enrolled_count': enrolled_count,
-        'created_count': created_count,
+        'notebook_count': notebook_count,
+        'published_notebook_count': published_notebook_count,
     }
 
     return render(request, 'accounts/profile.html', context)

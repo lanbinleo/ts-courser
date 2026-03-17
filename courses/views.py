@@ -1,13 +1,28 @@
-from django.shortcuts import render, get_object_or_404, redirect
+from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q, Prefetch
+from django.core.exceptions import PermissionDenied
+from django.db.models import Prefetch
 from .models import Course, Tag, Section, Episode
-from progress.models import UserProgress, EpisodeReadStatus, CourseEnrollment
+from progress.models import UserProgress, EpisodeReadStatus
+
+
+def get_viewable_course_or_404(request, course_id):
+    course = get_object_or_404(Course.objects.prefetch_related('tags', 'sections__episodes'), id=course_id)
+    if not course.can_view(request.user):
+        raise PermissionDenied("You do not have access to this notebook.")
+    return course
+
+
+def get_editable_course_or_404(request, course_id):
+    course = get_object_or_404(Course.objects.prefetch_related('tags'), id=course_id)
+    if not course.can_edit(request.user):
+        raise PermissionDenied("You can only manage your own notebooks.")
+    return course
 
 
 @login_required
 def course_list(request):
-    """Display all published courses with optional tag filtering."""
+    """Display all published notebooks with optional tag filtering."""
     courses = Course.objects.filter(is_published=True).prefetch_related('tags')
 
     # Tag filtering
@@ -35,47 +50,28 @@ def course_list(request):
 
 @login_required
 def course_overview(request, course_id):
-    """Display course overview with user progress."""
-    course = get_object_or_404(Course, id=course_id, is_published=True)
+    """Display notebook overview."""
+    course = get_viewable_course_or_404(request, course_id)
 
-    # Get or create user progress
-    progress, created = UserProgress.objects.get_or_create(
-        user=request.user,
-        course=course
-    )
-
-    # Get all episodes for progress calculation
     all_episodes = Episode.objects.filter(section__course=course)
-    read_episodes = EpisodeReadStatus.objects.filter(
-        user=request.user,
-        episode__section__course=course,
-        is_read=True
-    ).count()
-
     total_episodes = all_episodes.count()
-    progress_percentage = (read_episodes / total_episodes * 100) if total_episodes > 0 else 0
-
-    # Check if user is enrolled in this course
-    is_enrolled = CourseEnrollment.objects.filter(
-        user=request.user,
-        course=course
-    ).exists()
+    total_sections = course.sections.count()
+    recent_notes = all_episodes.order_by('-updated_at')[:5]
 
     context = {
         'course': course,
-        'progress': progress,
+        'total_sections': total_sections,
         'total_episodes': total_episodes,
-        'read_episodes': read_episodes,
-        'progress_percentage': round(progress_percentage, 1),
-        'is_enrolled': is_enrolled,
+        'recent_notes': recent_notes,
+        'can_edit': course.can_edit(request.user),
     }
     return render(request, 'courses/course_overview.html', context)
 
 
 @login_required
 def learning_interface(request, course_id, episode_id=None):
-    """Main learning interface with sidebar navigation."""
-    course = get_object_or_404(Course, id=course_id, is_published=True)
+    """Notebook reading interface with sidebar navigation."""
+    course = get_viewable_course_or_404(request, course_id)
 
     # Get or create user progress
     progress, created = UserProgress.objects.get_or_create(
@@ -127,6 +123,6 @@ def learning_interface(request, course_id, episode_id=None):
         'current_episode': current_episode,
         'current_read_status': current_read_status,
         'read_status_dict': read_status_dict,
-        'is_teacher': request.user.is_teacher,
+        'can_edit': course.can_edit(request.user),
     }
     return render(request, 'courses/learning_interface.html', context)

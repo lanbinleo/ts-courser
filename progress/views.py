@@ -4,6 +4,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.core.files.storage import default_storage
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from .models import UserProgress, EpisodeReadStatus, CourseEnrollment
 from courses.models import Episode, Course
 import uuid
@@ -14,7 +15,7 @@ import magic
 @login_required
 @require_POST
 def update_progress(request):
-    """AJAX endpoint to update user's current episode progress."""
+    """AJAX endpoint to update the reader's current note progress."""
     episode_id = request.POST.get('episode_id')
 
     if not episode_id:
@@ -22,6 +23,8 @@ def update_progress(request):
 
     try:
         episode = Episode.objects.get(id=episode_id)
+        if not episode.section.course.can_view(request.user):
+            raise PermissionDenied("You do not have access to this notebook.")
         progress, created = UserProgress.objects.get_or_create(
             user=request.user,
             course=episode.section.course
@@ -32,12 +35,14 @@ def update_progress(request):
         return JsonResponse({'success': True})
     except Episode.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Episode not found'})
+    except PermissionDenied as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=403)
 
 
 @login_required
 @require_POST
 def mark_episode(request):
-    """AJAX endpoint to mark episode as read/unread."""
+    """AJAX endpoint to mark a note as read or unread."""
     episode_id = request.POST.get('episode_id')
     is_read = request.POST.get('is_read', 'true') == 'true'
 
@@ -46,6 +51,8 @@ def mark_episode(request):
 
     try:
         episode = Episode.objects.get(id=episode_id)
+        if not episode.section.course.can_view(request.user):
+            raise PermissionDenied("You do not have access to this notebook.")
         read_status, created = EpisodeReadStatus.objects.get_or_create(
             user=request.user,
             episode=episode
@@ -56,6 +63,8 @@ def mark_episode(request):
         return JsonResponse({'success': True, 'is_read': is_read})
     except Episode.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Episode not found'})
+    except PermissionDenied as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=403)
 
 
 @login_required

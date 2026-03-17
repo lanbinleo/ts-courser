@@ -1,10 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}Manage Courses - Teacher{% endblock %}
+{% block title %}Creator Center - TS Notes{% endblock %}
 
 {% block extra_css %}
 <style>
-/* Additional styles for teacher course list dark mode */
 .table thead {
     background-color: var(--bg-tertiary);
     border-color: var(--border-color);
@@ -27,65 +26,38 @@
     background-color: var(--warning-color) !important;
     color: #212529 !important;
 }
-
-.form-check-input {
-    background-color: var(--bg-tertiary);
-    border-color: var(--border-color);
-}
-
-.form-check-input:checked {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-}
-
-.form-check-label {
-    color: var(--text-primary);
-}
-
-.card-title {
-    color: var(--text-primary);
-}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container my-5">
     <div class="row mb-4">
-        <div class="col">
-            <h1 class="display-5"><i class="bi bi-pencil-square"></i> Manage Courses</h1>
+        <div class="col-lg-8">
+            <h1 class="display-5"><i class="bi bi-pencil-square"></i> Creator Center</h1>
+            <p class="text-muted mb-0">Manage your notebooks, keep drafts private, and publish when they are ready.</p>
         </div>
-        <div class="col-auto">
-            <a href="{% url 'teacher:course_create' %}" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> Create New Course
+        <div class="col-lg-4 d-flex align-items-center justify-content-lg-end">
+            <a href="{% url 'creator:notebook_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create Notebook
             </a>
         </div>
     </div>
 
-    <!-- Filter Section -->
     <div class="card mb-4">
-        <div class="card-body">
-            <h5 class="card-title mb-3"><i class="bi bi-funnel"></i> 筛选课程</h5>
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="filterMyCreated" checked>
-                        <label class="form-check-label" for="filterMyCreated">
-                            <i class="bi bi-person-check"></i> 我创建的
-                        </label>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="filterPublished" checked>
-                        <label class="form-check-label" for="filterPublished">
-                            <i class="bi bi-globe"></i> 公开发布
-                        </label>
-                    </div>
-                </div>
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h5 class="card-title mb-1">Workspace</h5>
+                <p class="text-muted mb-0">
+                    {% if user.is_admin %}
+                        As admin you can also inspect notebooks created by other users.
+                    {% else %}
+                        Only your own notebooks are listed here.
+                    {% endif %}
+                </p>
             </div>
-            <div class="mt-3">
-                <span class="text-muted" id="filterStatus">显示全部课程</span>
-            </div>
+            <a href="{% url 'courses:course_list' %}" class="btn btn-outline-primary">
+                <i class="bi bi-grid"></i> Back to Library
+            </a>
         </div>
     </div>
 
@@ -93,21 +65,18 @@
         <table class="table table-hover">
             <thead class="table">
                 <tr>
-                    <th>Title</th>
-                    <th>Creator</th>
+                    <th>Notebook</th>
+                    <th>Owner</th>
                     <th>Status</th>
-                    <th>Created</th>
+                    <th>Updated</th>
                     <th>Actions</th>
                 </tr>
             </thead>
-            <tbody id="courseTableBody">
+            <tbody>
                 {% for course in courses %}
-                    <tr class="course-row"
-                        data-creator="{{ course.creator.username }}"
-                        data-is-published="{{ course.is_published|yesno:'true,false' }}"
-                        data-is-my-course="{% if course.creator.id == user.id %}true{% else %}false{% endif %}">
+                    <tr>
                         <td>{{ course.title }}</td>
-                        <td>{{ course.creator.username }}</td>
+                        <td>{{ course.creator.get_display_name }}</td>
                         <td>
                             {% if course.is_published %}
                                 <span class="badge bg-success">Published</span>
@@ -115,80 +84,23 @@
                                 <span class="badge bg-warning">Draft</span>
                             {% endif %}
                         </td>
-                        <td>{{ course.created_at|date:"Y-m-d" }}</td>
+                        <td>{{ course.updated_at|date:"Y-m-d H:i" }}</td>
                         <td>
-                            <a href="{% url 'teacher:course_edit' course.id %}" class="btn btn-sm btn-primary">
+                            <a href="{% url 'creator:notebook_edit' course.id %}" class="btn btn-sm btn-primary">
                                 <i class="bi bi-pencil"></i> Edit
+                            </a>
+                            <a href="{% url 'courses:course_overview' course.id %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i> View
                             </a>
                         </td>
                     </tr>
                 {% empty %}
-                    <tr id="emptyRow">
-                        <td colspan="5" class="text-center text-muted">No courses yet</td>
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No notebooks yet</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
-
-<script>
-// Course filtering functionality
-const filterMyCreated = document.getElementById('filterMyCreated');
-const filterPublished = document.getElementById('filterPublished');
-const filterStatus = document.getElementById('filterStatus');
-const courseRows = document.querySelectorAll('.course-row');
-
-function updateFilters() {
-    const showMyCreated = filterMyCreated.checked;
-    const showPublished = filterPublished.checked;
-    let visibleCount = 0;
-
-    courseRows.forEach(row => {
-        const isMyCourse = row.dataset.isMyCourse === 'true';
-        const isPublished = row.dataset.isPublished === 'true';
-
-        let shouldShow = false;
-
-        // Logic: Show courses that match at least one checked filter
-        if (showMyCreated && showPublished) {
-            // Both checked: show my courses OR published courses
-            shouldShow = isMyCourse || isPublished;
-        } else if (showMyCreated) {
-            // Only "my created" checked: show only my courses
-            shouldShow = isMyCourse;
-        } else if (showPublished) {
-            // Only "published" checked: show only published courses
-            shouldShow = isPublished;
-        }
-
-        if (shouldShow) {
-            row.style.display = '';
-            visibleCount++;
-        } else {
-            row.style.display = 'none';
-        }
-    });
-
-    // Update status text
-    if (!showMyCreated && !showPublished) {
-        filterStatus.textContent = '请至少选择一个筛选条件';
-        filterStatus.style.color = '#dc3545';
-    } else {
-        let statusParts = [];
-        if (showMyCreated) statusParts.push('我创建的');
-        if (showPublished) statusParts.push('公开发布');
-        filterStatus.textContent = `显示: ${statusParts.join(' 或 ')} (${visibleCount} 门课程)`;
-        filterStatus.style.color = '';
-    }
-}
-
-// Add event listeners
-filterMyCreated.addEventListener('change', updateFilters);
-filterPublished.addEventListener('change', updateFilters);
-
-// Initial filter update
-updateFilters();
-</script>
-
 {% endblock %}

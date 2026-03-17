@@ -9,27 +9,48 @@ import magic
 import os
 
 
-def teacher_required(view_func):
-    """Decorator to check if user is a verified teacher."""
+def creator_required(view_func):
+    """Decorator to require an authenticated creator."""
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect('accounts:login')
-        if not request.user.is_teacher and not request.user.is_admin:
-            raise PermissionDenied("Only verified teachers can access this page.")
         return view_func(request, *args, **kwargs)
     return wrapper
 
 
-@teacher_required
+def get_editable_course_or_404(request, course_id):
+    course = get_object_or_404(Course, id=course_id)
+    if not course.can_edit(request.user):
+        raise PermissionDenied("You can only manage your own notebooks.")
+    return course
+
+
+def get_editable_section_or_404(request, section_id):
+    section = get_object_or_404(Section.objects.select_related('course'), id=section_id)
+    if not section.course.can_edit(request.user):
+        raise PermissionDenied("You can only manage your own notebooks.")
+    return section
+
+
+def get_editable_episode_or_404(request, episode_id):
+    episode = get_object_or_404(Episode.objects.select_related('section__course'), id=episode_id)
+    if not episode.section.course.can_edit(request.user):
+        raise PermissionDenied("You can only manage your own notebooks.")
+    return episode
+
+
+@creator_required
 def course_list(request):
-    """List all courses for teacher management."""
-    courses = Course.objects.all().prefetch_related('tags', 'creator')
+    """List notebooks available in the creator center."""
+    courses = Course.objects.prefetch_related('tags', 'creator')
+    if not request.user.is_admin:
+        courses = courses.filter(creator=request.user)
     return render(request, 'teacher/course_list.html', {'courses': courses})
 
 
-@teacher_required
+@creator_required
 def course_create(request):
-    """Create a new course."""
+    """Create a new notebook."""
     if request.method == 'POST':
         title = request.POST.get('title')
         description = request.POST.get('description')
@@ -38,7 +59,7 @@ def course_create(request):
 
         if not all([title, description]):
             messages.error(request, 'Title and description are required.')
-            return redirect('teacher:course_create')
+            return redirect('creator:notebook_create')
 
         course = Course.objects.create(
             title=title,
@@ -56,17 +77,17 @@ def course_create(request):
         if tag_ids:
             course.tags.set(tag_ids)
 
-        messages.success(request, f'Course "{title}" created successfully!')
-        return redirect('teacher:course_edit', course_id=course.id)
+        messages.success(request, f'Notebook "{title}" created successfully!')
+        return redirect('creator:notebook_edit', course_id=course.id)
 
     tags = Tag.objects.all()
     return render(request, 'teacher/course_form.html', {'tags': tags})
 
 
-@teacher_required
+@creator_required
 def course_edit(request, course_id):
-    """Edit an existing course."""
-    course = get_object_or_404(Course, id=course_id)
+    """Edit an existing notebook."""
+    course = get_editable_course_or_404(request, course_id)
 
     if request.method == 'POST':
         course.title = request.POST.get('title', course.title)
@@ -86,8 +107,8 @@ def course_edit(request, course_id):
         else:
             course.tags.clear()
 
-        messages.success(request, f'Course "{course.title}" updated successfully!')
-        return redirect('teacher:course_edit', course_id=course.id)
+        messages.success(request, f'Notebook "{course.title}" updated successfully!')
+        return redirect('creator:notebook_edit', course_id=course.id)
 
     tags = Tag.objects.all()
     sections = Section.objects.filter(course=course).prefetch_related('episodes')
@@ -104,18 +125,18 @@ def course_edit(request, course_id):
     return render(request, 'teacher/course_edit.html', context)
 
 
-@teacher_required
+@creator_required
 def section_create(request):
-    """Create a new section."""
+    """Create a new notebook section."""
     if request.method == 'POST':
         course_id = request.POST.get('course_id')
         title = request.POST.get('title')
 
         if not all([course_id, title]):
             messages.error(request, 'Course and title are required.')
-            return redirect('teacher:course_list')
+            return redirect('creator:dashboard')
 
-        course = get_object_or_404(Course, id=course_id)
+        course = get_editable_course_or_404(request, course_id)
 
         # Auto-calculate order (max + 1)
         max_order = Section.objects.filter(course=course).aggregate(
@@ -130,14 +151,14 @@ def section_create(request):
         )
 
         messages.success(request, f'Section "{title}" created successfully!')
-        return redirect('teacher:course_edit', course_id=course_id)
+        return redirect('creator:notebook_edit', course_id=course_id)
 
-    return redirect('teacher:course_list')
+    return redirect('creator:dashboard')
 
 
-@teacher_required
+@creator_required
 def episode_create(request):
-    """Create a new episode."""
+    """Create a new note."""
     if request.method == 'POST':
         section_id = request.POST.get('section_id')
         title = request.POST.get('title')
@@ -145,9 +166,9 @@ def episode_create(request):
 
         if not all([section_id, title]):
             messages.error(request, 'Section and title are required.')
-            return redirect('teacher:course_list')
+            return redirect('creator:dashboard')
 
-        section = get_object_or_404(Section, id=section_id)
+        section = get_editable_section_or_404(request, section_id)
 
         # Auto-calculate order (max + 1)
         max_order = Episode.objects.filter(section=section).aggregate(
@@ -162,16 +183,16 @@ def episode_create(request):
             order=new_order
         )
 
-        messages.success(request, f'Episode "{title}" created successfully!')
-        return redirect('teacher:episode_edit', episode_id=episode.id)
+        messages.success(request, f'Note "{title}" created successfully!')
+        return redirect('creator:note_edit', episode_id=episode.id)
 
-    return redirect('teacher:course_list')
+    return redirect('creator:dashboard')
 
 
-@teacher_required
+@creator_required
 def episode_edit(request, episode_id):
-    """Edit an episode with markdown editor and file uploads."""
-    episode = get_object_or_404(Episode, id=episode_id)
+    """Edit a note with markdown editor and file uploads."""
+    episode = get_editable_episode_or_404(request, episode_id)
 
     if request.method == 'POST':
         episode.title = request.POST.get('title', episode.title)
@@ -195,8 +216,8 @@ def episode_edit(request, episode_id):
                 messages.error(request, 'Invalid PDF file for answers.')
 
         episode.save()
-        messages.success(request, f'Episode "{episode.title}" updated successfully!')
-        return redirect('teacher:course_edit', course_id=episode.section.course.id)
+        messages.success(request, f'Note "{episode.title}" updated successfully!')
+        return redirect('creator:notebook_edit', course_id=episode.section.course.id)
 
     context = {
         'episode': episode,
@@ -205,9 +226,11 @@ def episode_edit(request, episode_id):
     return render(request, 'teacher/episode_edit.html', context)
 
 
-@teacher_required
+@creator_required
 def tag_create(request):
-    """Create a new tag via AJAX."""
+    """Create a new tag via AJAX for admins only."""
+    if not request.user.is_admin:
+        return JsonResponse({'success': False, 'error': 'Only admins can create tags.'}, status=403)
     if request.method == 'POST':
         name = request.POST.get('name')
         category = request.POST.get('category', 'subject')
@@ -231,7 +254,7 @@ def tag_create(request):
     return JsonResponse({'success': False, 'error': 'Invalid request'})
 
 
-@teacher_required
+@creator_required
 def section_reorder(request):
     """Reorder sections via AJAX."""
     if request.method == 'POST':
@@ -243,7 +266,7 @@ def section_reorder(request):
             for item in section_orders:
                 section_id = item.get('id')
                 new_order = item.get('order')
-                section = Section.objects.get(id=section_id)
+                section = get_editable_section_or_404(request, section_id)
                 section.order = new_order
                 section.save()
 
@@ -254,9 +277,9 @@ def section_reorder(request):
     return JsonResponse({'success': False, 'error': 'Invalid request'})
 
 
-@teacher_required
+@creator_required
 def episode_reorder(request):
-    """Reorder episodes via AJAX."""
+    """Reorder notes via AJAX."""
     if request.method == 'POST':
         try:
             import json
@@ -266,7 +289,7 @@ def episode_reorder(request):
             for item in episode_orders:
                 episode_id = item.get('id')
                 new_order = item.get('order')
-                episode = Episode.objects.get(id=episode_id)
+                episode = get_editable_episode_or_404(request, episode_id)
                 episode.order = new_order
                 episode.save()
 

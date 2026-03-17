@@ -10,10 +10,10 @@ from django.views.generic import RedirectView
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
-    path('courses/', include('courses.urls')),
+    path('notebooks/', include('courses.urls')),
     path('api/', include('progress.urls')),
-    path('teacher/', include('teacher.urls')),
-    path('', RedirectView.as_view(url='/courses/', permanent=False)),
+    path('creator/', include('teacher.urls')),
+    path('', RedirectView.as_view(url='/notebooks/', permanent=False)),
 ]
 
 # Serve media files in development

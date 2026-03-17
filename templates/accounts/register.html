@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Register - TS-Courser{% endblock %}
+{% block title %}Register - TS Notes{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -35,20 +35,8 @@
                             <input type="email" class="form-control" id="email" name="email" required>
                         </div>
 
-                        <div class="mb-4">
-                            <label class="form-label">Register as</label>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="role" id="roleStudent" value="student" checked>
-                                <label class="form-check-label" for="roleStudent">
-                                    <i class="bi bi-person"></i> Student
-                                </label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="role" id="roleTeacher" value="teacher">
-                                <label class="form-check-label" for="roleTeacher">
-                                    <i class="bi bi-person-badge"></i> Teacher (requires admin approval)
-                                </label>
-                            </div>
+                        <div class="alert alert-info mb-4">
+                            One account lets you browse shared notebooks and publish your own notes.
                         </div>
 
                         <div class="mb-3">

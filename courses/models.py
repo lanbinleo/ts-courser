@@ -22,6 +22,8 @@ class Tag(models.Model):
 
     class Meta:
         ordering = ['category', 'name']
+        verbose_name = 'catalog tag'
+        verbose_name_plural = 'catalog tags'
 
 
 class Course(models.Model):
@@ -50,6 +52,14 @@ class Course(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = 'notebook'
+        verbose_name_plural = 'notebooks'
+
+    def can_edit(self, user):
+        return bool(user.is_authenticated and (user.is_admin or self.creator_id == user.id))
+
+    def can_view(self, user):
+        return self.is_published or self.can_edit(user)
 
 
 class Section(models.Model):
@@ -70,6 +80,8 @@ class Section(models.Model):
 
     class Meta:
         ordering = ['order']
+        verbose_name = 'notebook section'
+        verbose_name_plural = 'notebook sections'
 
 
 def episode_pdf_path(instance, filename):
@@ -131,6 +143,8 @@ class Episode(models.Model):
 
     class Meta:
         ordering = ['order', 'id']
+        verbose_name = 'note'
+        verbose_name_plural = 'notes'
 
     @property
     def has_content(self):

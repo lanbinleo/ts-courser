@@ -1,24 +1,28 @@
 {% extends 'base.html' %}
 
-{% block title %}Courses - TS-Courser{% endblock %}
+{% block title %}Notebook Library - TS Notes{% endblock %}
 
 {% block content %}
 <div class="container my-5">
     <div class="row mb-4">
-        <div class="col">
-            <h1 class="display-5"><i class="bi bi-book"></i> All Courses</h1>
-            <p class="text-muted">Browse and enroll in courses to start learning</p>
+        <div class="col-lg-8">
+            <h1 class="display-5"><i class="bi bi-grid"></i> Notebook Library</h1>
+            <p class="text-muted">Browse shared notebooks from the campus community.</p>
+        </div>
+        <div class="col-lg-4 d-flex align-items-center justify-content-lg-end">
+            <a href="{% url 'creator:notebook_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create Notebook
+            </a>
         </div>
     </div>
 
-    <!-- Filters -->
     <div class="card mb-4">
         <div class="card-body">
             <form method="get" class="row g-3">
                 <div class="col-md-4">
-                    <label for="track" class="form-label">Track</label>
+                    <label for="track" class="form-label">Program</label>
                     <select class="form-select" id="track" name="track" onchange="this.form.submit()">
-                        <option value="">All Tracks</option>
+                        <option value="">All Programs</option>
                         {% for tag in track_tags %}
                             <option value="{{ tag.name }}" {% if tag.name == selected_track %}selected{% endif %}>
                                 {{ tag.name }}
@@ -27,9 +31,9 @@
                     </select>
                 </div>
                 <div class="col-md-4">
-                    <label for="subject" class="form-label">Subject</label>
+                    <label for="subject" class="form-label">Course Tag</label>
                     <select class="form-select" id="subject" name="subject" onchange="this.form.submit()">
-                        <option value="">All Subjects</option>
+                        <option value="">All Course Tags</option>
                         {% for tag in subject_tags %}
                             <option value="{{ tag.name }}" {% if tag.name == selected_subject %}selected{% endif %}>
                                 {{ tag.name }}
@@ -46,7 +50,6 @@
         </div>
     </div>
 
-    <!-- Course Grid -->
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         {% for course in courses %}
             <div class="col">
@@ -55,14 +58,16 @@
                         <img src="{{ course.thumbnail.url }}" class="card-img-top" alt="{{ course.title }}" style="height: 200px; object-fit: cover;">
                     {% else %}
                         <div class="card-img-top bg-primary d-flex align-items-center justify-content-center text-white" style="height: 200px;">
-                            <i class="bi bi-book" style="font-size: 4rem;"></i>
+                            <i class="bi bi-journal-richtext" style="font-size: 4rem;"></i>
                         </div>
                     {% endif %}
 
                     <div class="card-body">
                         <h5 class="card-title">{{ course.title }}</h5>
                         <p class="card-text text-muted">{{ course.description|truncatewords:20 }}</p>
-
+                        <p class="small text-muted mb-2">
+                            <i class="bi bi-person"></i> {{ course.creator.get_display_name }}
+                        </p>
                         <div class="mb-2">
                             {% for tag in course.tags.all %}
                                 <span class="badge bg-secondary me-1">{{ tag.name }}</span>
@@ -72,7 +77,7 @@
 
                     <div class="card-footer bg-transparent">
                         <a href="{% url 'courses:course_overview' course.id %}" class="btn btn-primary w-100">
-                            <i class="bi bi-eye"></i> View Course
+                            <i class="bi bi-eye"></i> View Notebook
                         </a>
                     </div>
                 </div>
@@ -80,7 +85,7 @@
         {% empty %}
             <div class="col-12">
                 <div class="alert alert-info text-center">
-                    <i class="bi bi-info-circle"></i> No courses available yet.
+                    <i class="bi bi-info-circle"></i> No notebooks available yet.
                 </div>
             </div>
         {% endfor %}

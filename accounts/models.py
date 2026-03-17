@@ -5,8 +5,9 @@ import os
 
 class User(AbstractUser):
     """
-    Custom User model extending Django's AbstractUser.
-    Supports three roles: student, teacher, and admin.
+    Custom user model for the notebook-sharing platform.
+    Legacy role fields are retained for compatibility while all
+    authenticated users can create content in Alpha.
     """
     ROLE_CHOICES = [
         ('student', 'Student'),
@@ -41,7 +42,12 @@ class User(AbstractUser):
         return self.role == 'student'
 
     @property
+    def is_creator(self):
+        return self.is_active
+
+    @property
     def is_teacher(self):
+        # Kept for backward compatibility with older templates/routes.
         return self.role == 'teacher' and self.is_verified_teacher
 
     @property

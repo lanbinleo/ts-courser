@@ -20,37 +20,30 @@
                     <p class="text-muted mb-2">@{{ profile_user.username }}</p>
 
                     <!-- Role Badge -->
-                    {% if profile_user.is_teacher %}
-                        <span class="badge bg-success mb-3">
-                            <i class="bi bi-mortarboard"></i> Teacher
-                        </span>
-                    {% elif profile_user.is_admin %}
+                    {% if profile_user.is_admin %}
                         <span class="badge bg-danger mb-3">
                             <i class="bi bi-shield-check"></i> Admin
                         </span>
                     {% else %}
-                        <span class="badge bg-primary mb-3">
-                            <i class="bi bi-person"></i> Student
+                        <span class="badge bg-success mb-3">
+                            <i class="bi bi-pencil-square"></i> Creator
                         </span>
                     {% endif %}
 
                     <!-- Stats -->
                     <div class="row mt-3">
-                        {% if profile_user.is_student %}
-                            <div class="col-12">
-                                <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
-                                    <h4 class="mb-0">{{ enrolled_count }}</h4>
-                                    <small class="text-muted">Enrolled Courses</small>
-                                </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
+                                <h4 class="mb-0">{{ notebook_count }}</h4>
+                                <small class="text-muted">Notebooks</small>
                             </div>
-                        {% elif profile_user.is_teacher %}
-                            <div class="col-12">
-                                <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
-                                    <h4 class="mb-0">{{ created_count }}</h4>
-                                    <small class="text-muted">Courses Created</small>
-                                </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded" style="background-color: var(--bg-tertiary);">
+                                <h4 class="mb-0">{{ published_notebook_count }}</h4>
+                                <small class="text-muted">Published</small>
                             </div>
-                        {% endif %}
+                        </div>
                     </div>
 
                     <!-- Edit Profile Button (only for own profile) -->
