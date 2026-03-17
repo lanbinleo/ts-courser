@@ -2,6 +2,7 @@ from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
+from django.utils.html import escape
 from .models import Course, Tag, Section, Episode
 from progress.models import UserProgress, EpisodeReadStatus
 
@@ -124,5 +125,6 @@ def learning_interface(request, course_id, episode_id=None):
         'current_read_status': current_read_status,
         'read_status_dict': read_status_dict,
         'can_edit': course.can_edit(request.user),
+        'safe_markdown_content': escape(current_episode.info_page_content) if current_episode and current_episode.info_page_content else '',
     }
     return render(request, 'courses/learning_interface.html', context)

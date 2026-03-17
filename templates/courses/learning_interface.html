@@ -352,19 +352,10 @@
 // CSRF token for AJAX requests
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-function escapeHtml(value) {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-// Markdown rendering with HTML escaping to prevent XSS
+// Markdown rendering with server-escaped source to prevent XSS
 {% if current_episode.info_page_content %}
-const markdownContent = `{{ current_episode.info_page_content|escapejs }}`;
-document.getElementById('markdown-content').innerHTML = marked.parse(escapeHtml(markdownContent));
+const markdownContent = `{{ safe_markdown_content|escapejs }}`;
+document.getElementById('markdown-content').innerHTML = marked.parse(markdownContent);
 {% endif %}
 
 // Mark as read/unread functionality
