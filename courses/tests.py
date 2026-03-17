@@ -11,6 +11,7 @@ class NotebookAccessTests(TestCase):
             username='owner',
             email='owner@example.com',
             password='safe-password-123',
+            creator_access_status='approved',
         )
         self.viewer = User.objects.create_user(
             username='viewer',
@@ -23,6 +24,7 @@ class NotebookAccessTests(TestCase):
             description='Visible to everyone',
             creator=self.owner,
             is_published=True,
+            review_status='published',
         )
         published_section = Section.objects.create(course=self.published_course, title='Week 1', order=0)
         self.published_episode = Episode.objects.create(
@@ -30,6 +32,7 @@ class NotebookAccessTests(TestCase):
             title='Published Note',
             type='material',
             order=0,
+            review_status='published',
             info_page_content='<script>alert("x")</script>\n# Safe Heading',
         )
 
@@ -38,6 +41,7 @@ class NotebookAccessTests(TestCase):
             description='Only owner can see this',
             creator=self.owner,
             is_published=False,
+            review_status='draft',
         )
         draft_section = Section.objects.create(course=self.draft_course, title='Drafts', order=0)
         Episode.objects.create(
@@ -45,6 +49,7 @@ class NotebookAccessTests(TestCase):
             title='Hidden Note',
             type='material',
             order=0,
+            review_status='draft',
             info_page_content='Secret',
         )
         Announcement.objects.create(
@@ -110,5 +115,6 @@ class NotebookAccessTests(TestCase):
             reverse('courses:learning_interface_episode', args=[self.published_course.id, self.published_episode.id])
         )
 
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, '测验')
         self.assertContains(response, 'TSNoteMarkdown.renderMarkdown')
