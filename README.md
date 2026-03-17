@@ -2,7 +2,7 @@
 
 # TS-Courser
 
-Current local alpha version: `0.1.1-alpha`
+Current local alpha version: `0.1.2-alpha`
 
 A campus notebook-sharing platform for students to publish, review, browse, and learn from shared notes and quizzes.
 

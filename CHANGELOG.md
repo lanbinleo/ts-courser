@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and the project currently tracks alpha releases.
 
+## [0.1.2-alpha] - Unreleased
+
+- Start of the next alpha iteration.
+
 ## [0.1.1-alpha] - 2026-03-17
 
 ### Added
